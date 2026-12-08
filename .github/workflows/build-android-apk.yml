@@ -16,7 +16,7 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
       - name: Run automated tests
-        run: pytest -v
+        run: python -m pytest -v
 
   build-android-apk:
     needs: backend-tests
@@ -31,7 +31,14 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36 & accept licenses
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install mobile dependencies & sync Capacitor
         working-directory: mobile
@@ -45,7 +52,7 @@ jobs:
 
       - name: Build Android Debug APK
         working-directory: mobile/android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --no-daemon
 
       - name: Rename APK
         run: cp mobile/android/app/build/outputs/apk/debug/app-debug.apk FinanceManager-android.apk
