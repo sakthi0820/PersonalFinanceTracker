@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Trackers — {{ app_name }}{% endblock %}
+{% block page_title %}Independent Expense Trackers{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:18px;padding:14px 18px;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+    <div class="filter-pills">
+      <a href="{{ url_for('trackers.index', status='all', type=type_filter) }}" class="filter-pill {% if status_filter == 'all' %}active{% endif %}">All Status</a>
+      <a href="{{ url_for('trackers.index', status='active', type=type_filter) }}" class="filter-pill {% if status_filter == 'active' %}active{% endif %}">Active</a>
+      <a href="{{ url_for('trackers.index', status='completed', type=type_filter) }}" class="filter-pill {% if status_filter == 'completed' %}active{% endif %}">Completed</a>
+      <a href="{{ url_for('trackers.index', status='archived', type=type_filter) }}" class="filter-pill {% if status_filter == 'archived' %}active{% endif %}">Archived</a>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{{ url_for('trackers.trips') }}" class="btn btn-secondary btn-sm">Trip Hub &rarr;</a>
+      <button type="button" class="btn btn-primary btn-sm" data-open-modal="create-tracker-modal">+ New Tracker</button>
+    </div>
+  </div>
+</div>
+
+{% if items %}
+  <div class="grid grid-3">
+    {% for item in items %}
+      {% set trk = item.tracker %}
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <span style="width:12px;height:12px;border-radius:50%;background:{{ trk.color }};flex-shrink:0;"></span>
+              <h3 style="margin:0;font-size:16px;font-weight:700;">{{ trk.name }}</h3>
+            </div>
+            <span class="badge {% if trk.status == 'active' %}badge-income{% elif trk.status == 'completed' %}badge-info{% else %}badge-neutral{% endif %}">{{ trk.status|title }}</span>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="badge badge-accent">{{ trk.tracker_type|title }}</span>
+            {% if trk.destination %}
+              <span class="badge badge-neutral">📍 {{ trk.destination }}</span>
+            {% endif %}
+            {% if trk.is_demo %}
+              <span class="badge badge-warning">Demo</span>
+            {% endif %}
+          </div>
+
+          {% if trk.description %}
+            <p class="text-muted" style="margin:0 0 10px;font-size:12.5px;">{{ trk.description }}</p>
+          {% endif %}
+
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+            <span class="text-muted">Total Spent</span>
+            <strong class="{% if item.is_over_budget %}text-danger{% endif %}">{{ item.spent_inr }}</strong>
+          </div>
+
+          {% if item.budget_paise > 0 %}
+            <div class="progress-track" style="margin-bottom:6px;">
+              <div class="progress-fill {% if item.utilization_pct > 100 %}exceeded{% elif item.utilization_pct >= 90 %}warning_90{% elif item.utilization_pct >= 75 %}warning_75{% else %}ok{% endif %}" style="width:{{ [item.utilization_pct, 100]|min }}%;"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;" class="text-muted">
+              <span>Budget: {{ item.budget_inr }} ({{ item.utilization_pct }}%)</span>
+              <span>Rem: {{ item.remaining_inr }}</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--border);">
+          <span class="text-muted" style="font-size:12px;">{{ item.tx_count }} txn(s)</span>
+          <a href="{{ url_for('trackers.detail', tracker_id=trk.id) }}" class="btn btn-secondary btn-sm">Open Dashboard &rarr;</a>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <h4>No trackers found</h4>
+    <p>Create independent trackers for trips, events, shopping, or projects. Each transaction stays in your main ledger once — zero double counting.</p>
+    <button type="button" class="btn btn-primary btn-sm" data-open-modal="create-tracker-modal">+ Create First Tracker</button>
+  </div>
+{% endif %}
+
+<!-- Create Tracker Modal -->
+<div id="create-tracker-modal" class="modal-backdrop">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Create Independent Tracker</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-modal="create-tracker-modal">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('trackers.create') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Tracker Name *</label>
+          <input type="text" name="name" class="form-control" required placeholder="e.g. Delhi Trip, Birthday Celebration, Cricket Expenses">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tracker Type *</label>
+          <select name="tracker_type" class="form-control">
+            <option value="trip">Trip</option>
+            <option value="event">Event / Celebration</option>
+            <option value="shopping">Shopping</option>
+            <option value="project">Project</option>
+            <option value="monthly">Monthly Personal</option>
+            <option value="custom" selected>Custom Activity</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Planned Budget (₹ INR)</label>
+          <input type="number" name="planned_budget" step="0.01" min="0" value="0" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Start Date</label>
+          <input type="date" name="start_date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">End Date</label>
+          <input type="date" name="end_date" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destination / Location (optional)</label>
+          <input type="text" name="destination" class="form-control" placeholder="e.g. New Delhi">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Accent Color</label>
+          <input type="color" name="color" value="#6366f1" class="form-control" style="height:40px;padding:4px;">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Description</label>
+          <input type="text" name="description" class="form-control" placeholder="Short summary of this tracker">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" rows="2" class="form-control"></textarea>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-secondary" data-close-modal="create-tracker-modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Tracker</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

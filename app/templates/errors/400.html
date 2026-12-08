@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Security Notice — Personal Finance Manager</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body style="display:grid;place-items:center;min-height:100vh;padding:20px;">
+  <div class="card" style="max-width:440px;text-align:center;">
+    <h2>Request Could Not Be Verified (400)</h2>
+    <p class="text-muted">{{ message or "Invalid or expired form token." }}</p>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Return to App</a>
+  </div>
+</body>
+</html>

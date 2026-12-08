@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Trip Expense Tracker — {{ app_name }}{% endblock %}
+{% block page_title %}Trip Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:18px;padding:16px 20px;">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+    <div>
+      <h3 class="card-title">Plan &amp; Track Every Journey</h3>
+      <p class="card-subtitle">Dedicated trip budgets, daily averages, accommodation/food/travel categories, and single-click trip PDF/Excel reports.</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-open-modal="create-trip-modal">+ Plan New Trip</button>
+  </div>
+</div>
+
+{% if trips %}
+  <div class="grid grid-2">
+    {% for item in trips %}
+      {% set trk = item.tracker %}
+      <div class="card" style="border-top:4px solid {{ trk.color }};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:17px;">{{ trk.name }}</h3>
+            <div class="text-muted" style="font-size:12.5px;margin-top:3px;">
+              📍 {{ trk.destination or 'Destination not specified' }}
+              {% if trk.start_date %} • {{ trk.start_date|ddmmyyyy }} &rarr; {{ trk.end_date|ddmmyyyy if trk.end_date else 'Ongoing' }}{% endif %}
+            </div>
+          </div>
+          <span class="badge {% if trk.status == 'active' %}badge-income{% elif trk.status == 'completed' %}badge-info{% else %}badge-neutral{% endif %}">{{ trk.status|title }}</span>
+        </div>
+
+        {% if trk.description %}
+          <p style="font-size:13px;color:var(--text-secondary);margin:0 0 12px;">{{ trk.description }}</p>
+        {% endif %}
+
+        <div class="grid grid-3" style="gap:10px;margin-bottom:12px;">
+          <div style="padding:10px;background:var(--bg-surface-2);border-radius:10px;">
+            <div class="text-muted" style="font-size:11px;">Trip Budget</div>
+            <div style="font-weight:700;">{{ item.budget_inr }}</div>
+          </div>
+          <div style="padding:10px;background:var(--bg-surface-2);border-radius:10px;">
+            <div class="text-muted" style="font-size:11px;">Total Spent</div>
+            <div style="font-weight:700;" class="text-danger">{{ item.spent_inr }}</div>
+          </div>
+          <div style="padding:10px;background:var(--bg-surface-2);border-radius:10px;">
+            <div class="text-muted" style="font-size:11px;">Remaining</div>
+            <div style="font-weight:700;" class="{% if item.is_over_budget %}text-danger{% else %}text-success{% endif %}">{{ item.remaining_inr }}</div>
+          </div>
+        </div>
+
+        {% if item.budget_paise > 0 %}
+          <div class="progress-track" style="margin-bottom:10px;">
+            <div class="progress-fill {% if item.utilization_pct > 100 %}exceeded{% elif item.utilization_pct >= 75 %}warning_75{% else %}ok{% endif %}" style="width:{{ [item.utilization_pct, 100]|min }}%;"></div>
+          </div>
+        {% endif %}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="text-muted" style="font-size:12px;">{{ item.tx_count }} trip expense(s)</span>
+          <div style="display:flex;gap:8px;">
+            <a href="{{ url_for('reports.export', fmt='pdf', report_type='trip', tracker_id=trk.id) }}" class="btn btn-secondary btn-sm">Trip PDF</a>
+            <a href="{{ url_for('trackers.detail', tracker_id=trk.id) }}" class="btn btn-primary btn-sm">Open Trip &rarr;</a>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card empty-state">
+    <h4>No trips planned yet</h4>
+    <p>Create a trip tracker for your next holiday or business travel to monitor daily spend and stay on budget.</p>
+    <button type="button" class="btn btn-primary btn-sm" data-open-modal="create-trip-modal">+ Plan First Trip</button>
+  </div>
+{% endif %}
+
+<!-- Create Trip Modal -->
+<div id="create-trip-modal" class="modal-backdrop">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3>Create Trip Expense Tracker</h3>
+      <button type="button" class="btn btn-ghost btn-sm" data-close-modal="create-trip-modal">&times;</button>
+    </div>
+    <form method="post" action="{{ url_for('trackers.create') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="tracker_type" value="trip">
+      <input type="hidden" name="icon" value="plane">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Trip Name *</label>
+          <input type="text" name="name" class="form-control" required placeholder="e.g. Manali Winter Trip">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Destination *</label>
+          <input type="text" name="destination" class="form-control" required placeholder="e.g. Manali, Himachal Pradesh">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Trip Budget (₹ INR) *</label>
+          <input type="number" name="planned_budget" step="0.01" min="0" class="form-control" required placeholder="e.g. 25000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Starting Date *</label>
+          <input type="date" name="start_date" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ending Date *</label>
+          <input type="date" name="end_date" class="form-control" required>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Travel Description</label>
+          <textarea name="description" rows="2" class="form-control" placeholder="Route, companions, stay details..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Theme Color</label>
+          <input type="color" name="color" value="#0ea5e9" class="form-control" style="height:40px;padding:4px;">
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-secondary" data-close-modal="create-trip-modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Trip</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

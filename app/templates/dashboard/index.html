@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ app_name }}{% endblock %}
+{% block page_title %}Financial Dashboard{% endblock %}
+
+{% block content %}
+<!-- Date Filter Toolbar -->
+<div class="card" style="margin-bottom:20px;padding:14px 18px;">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+    <div>
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;" class="text-muted">Active Period</div>
+      <div style="font-size:15px;font-weight:700;">{{ range_label }}</div>
+    </div>
+
+    <div class="filter-pills">
+      {% set periods = [
+        ('today', 'Today'),
+        ('this_week', 'This Week'),
+        ('this_month', 'This Month'),
+        ('previous_month', 'Previous Month'),
+        ('this_year', 'This Year'),
+        ('all_time', 'All Time')
+      ] %}
+      {% for key, label in periods %}
+        <a href="{{ url_for('dashboard.index', period=key) }}" class="filter-pill {% if preset == key %}active{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </div>
+
+    <form method="get" action="{{ url_for('dashboard.index') }}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+      <input type="hidden" name="period" value="custom">
+      <input type="date" name="start_date" value="{{ start_date.isoformat() if start_date else '' }}" class="form-control" style="width:auto;padding:6px 10px;font-size:12.5px;" aria-label="Custom start date">
+      <span class="text-muted">to</span>
+      <input type="date" name="end_date" value="{{ end_date.isoformat() if end_date else '' }}" class="form-control" style="width:auto;padding:6px 10px;font-size:12.5px;" aria-label="Custom end date">
+      <button type="submit" class="btn btn-secondary btn-sm">Apply</button>
+    </form>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="grid grid-kpi" style="margin-bottom:20px;">
+  <div class="kpi-card">
+    <div class="kpi-label">
+      <span>Total Income</span>
+      <span class="badge badge-income">{{ data.period.income_count }} txns</span>
+    </div>
+    <div class="kpi-value text-success">{{ data.period.income_paise|inr }}</div>
+    <div class="kpi-sub">Selected period inflows</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">
+      <span>Total Expenses</span>
+      <span class="badge badge-expense">{{ data.period.expense_count }} txns</span>
+    </div>
+    <div class="kpi-value text-danger">{{ data.period.expense_paise|inr }}</div>
+    <div class="kpi-sub">This month: {{ data.this_month.expense_paise|inr }}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">
+      <span>Current Net Balance</span>
+      <span class="badge badge-accent">All-time</span>
+    </div>
+    <div class="kpi-value {% if data.all_time.net_paise >= 0 %}text-success{% else %}text-danger{% endif %}">
+      {{ data.all_time.net_paise|inr }}
+    </div>
+    <div class="kpi-sub">Period net: {{ data.period.net_paise|inr }}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">
+      <span>Monthly Savings</span>
+      <span class="badge {% if data.this_month.savings_pct >= 20 %}badge-income{% elif data.this_month.savings_pct >= 0 %}badge-warning{% else %}badge-expense{% endif %}">
+        {{ data.this_month.savings_pct }}%
+      </span>
+    </div>
+    <div class="kpi-value">{{ data.this_month.net_paise|inr }}</div>
+    <div class="kpi-sub">Savings rate this month</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-label">
+      <span>Budget Utilization</span>
+      <span class="badge {% if data.budget_utilization_pct >= 100 %}badge-expense{% elif data.budget_utilization_pct >= 75 %}badge-warning{% else %}badge-info{% endif %}">
+        {{ data.budget_utilization_pct }}%
+      </span>
+    </div>
+    <div class="kpi-value">
+      {% if data.monthly_budget_paise > 0 %}
+        {{ data.monthly_spent_paise|inr }}
+      {% else %}
+        No limit set
+      {% endif %}
+    </div>
+    <div class="kpi-sub">
+      {% if data.monthly_budget_paise > 0 %}
+        of {{ data.monthly_budget_inr }} monthly budget
+      {% else %}
+        <a href="{{ url_for('budgets.index') }}" class="text-accent">Configure monthly budget &rarr;</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1: Income vs Expense & Monthly Expense Trend -->
+<div class="grid grid-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Income vs Expenses (Last 6 Months)</h3>
+        <p class="card-subtitle">Calculated from actual ledger records in INR</p>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="incomeExpenseChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Monthly Expense Trend</h3>
+        <p class="card-subtitle">6-month outflow trajectory</p>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="expenseTrendChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Row 2: Top Spending Categories & Independent Trackers -->
+<div class="grid grid-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Top Spending Categories</h3>
+        <p class="card-subtitle">{{ range_label }}</p>
+      </div>
+      <a href="{{ url_for('reports.index', report_type='category') }}" class="btn btn-secondary btn-sm">Full Breakdown</a>
+    </div>
+
+    {% if data.top_categories %}
+      <div style="display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:center;">
+        <div style="height:180px;position:relative;">
+          <canvas id="topCategoriesChart"></canvas>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          {% for cat in data.top_categories %}
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+                <span style="display:flex;align-items:center;gap:7px;font-weight:600;">
+                  <span style="width:9px;height:9px;border-radius:50%;background:{{ cat.color }};"></span>
+                  {{ cat.name }}
+                </span>
+                <span><strong>{{ cat.total_inr }}</strong> <span class="text-muted">({{ cat.share_pct }}%)</span></span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:{{ [cat.share_pct, 100]|min }}%;background:{{ cat.color }};"></div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h4>No expenses recorded in this period</h4>
+        <p>Click <strong>+ Add Transaction</strong> to log your first expense.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Tracker &amp; Trip Summaries</h3>
+        <p class="card-subtitle">Independent tracking without double-counting</p>
+      </div>
+      <a href="{{ url_for('trackers.index') }}" class="btn btn-secondary btn-sm">Manage Trackers</a>
+    </div>
+
+    {% if data.tracker_summaries %}
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        {% for trk in data.tracker_summaries %}
+          <a href="{{ url_for('trackers.detail', tracker_id=trk.id) }}" style="display:block;padding:12px 14px;border-radius:12px;background:var(--bg-surface-2);border:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="width:10px;height:10px;border-radius:50%;background:{{ trk.color }};"></span>
+                <strong>{{ trk.name }}</strong>
+                <span class="badge badge-neutral">{{ trk.tracker_type|title }}</span>
+              </div>
+              <span style="font-weight:700;">{{ trk.spent_inr }}</span>
+            </div>
+            {% if trk.budget_paise > 0 %}
+              <div class="progress-track" style="margin-bottom:5px;">
+                <div class="progress-fill {% if trk.utilization_pct >= 100 %}exceeded{% elif trk.utilization_pct >= 75 %}warning_75{% else %}ok{% endif %}" style="width:{{ [trk.utilization_pct, 100]|min }}%;"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;" class="text-muted">
+                <span>Budget: {{ trk.budget_inr }} ({{ trk.utilization_pct }}%)</span>
+                <span>{{ trk.tx_count }} txn(s) • Remaining: {{ trk.remaining_inr }}</span>
+              </div>
+            {% else %}
+              <div style="font-size:11.5px;" class="text-muted">{{ trk.tx_count }} transaction(s) tracked</div>
+            {% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h4>No active trackers yet</h4>
+        <p>Create trackers for trips, events, or projects without duplicating ledger entries.</p>
+        <a href="{{ url_for('trackers.index') }}" class="btn btn-primary btn-sm">Create Tracker</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Recent Transactions Table -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">Recent Transactions</h3>
+      <p class="card-subtitle">Latest activity for {{ range_label }}</p>
+    </div>
+    <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary btn-sm">View All Ledger &rarr;</a>
+  </div>
+
+  {% if data.recent_transactions %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Category</th>
+            <th>Method</th>
+            <th>Tracker</th>
+            <th class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in data.recent_transactions %}
+            <tr>
+              <td style="white-space:nowrap;">{{ tx.tx_date|ddmmyyyy }}</td>
+              <td>
+                <a href="{{ url_for('transactions.detail', tx_id=tx.id) }}" style="font-weight:600;">
+                  {{ tx.description }}
+                </a>
+                {% if tx.attachments %}
+                  <span class="badge badge-info" title="{{ tx.attachments|length }} receipt(s)">📎 {{ tx.attachments|length }}</span>
+                {% endif %}
+                {% if tx.merchant %}
+                  <div class="text-muted" style="font-size:11.5px;">{{ tx.merchant }}</div>
+                {% endif %}
+              </td>
+              <td><span class="badge badge-neutral">{{ tx.category.name }}</span></td>
+              <td>{{ tx.payment_method.name }}</td>
+              <td>
+                {% if tx.tracker %}
+                  <a href="{{ url_for('trackers.detail', tracker_id=tx.tracker.id) }}" class="badge badge-accent">{{ tx.tracker.name }}</a>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="num {% if tx.tx_type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                {{ '+' if tx.tx_type == 'income' else '-' }}{{ tx.amount_paise|inr }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <h4>No transactions yet</h4>
+      <p>Record your income or expenses, or load realistic demo records in Settings to explore.</p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:10px;">
+        <button type="button" class="btn btn-primary btn-sm" data-open-modal="quick-add-modal">+ Add Transaction</button>
+        <a href="{{ url_for('settings.index', tab='demo') }}" class="btn btn-secondary btn-sm">Demo Data Options</a>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const trends = {{ data.monthly_trends | tojson }};
+    const labels = trends.map(t => t.label);
+    const incomes = trends.map(t => t.income_float);
+    const expenses = trends.map(t => t.expense_float);
+
+    PFMCharts.renderIncomeExpenseChart("incomeExpenseChart", labels, incomes, expenses);
+    PFMCharts.renderLineTrendChart("expenseTrendChart", labels, expenses, "Monthly Expenses (₹)", "#6366f1");
+
+    const topCats = {{ data.top_categories | tojson }};
+    if (topCats.length > 0) {
+      PFMCharts.renderDoughnutChart(
+        "topCategoriesChart",
+        topCats.map(c => c.name),
+        topCats.map(c => c.total_float),
+        topCats.map(c => c.color)
+      );
+    }
+  });
+</script>
+{% endblock %}

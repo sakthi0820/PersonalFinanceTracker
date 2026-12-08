@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Transaction {{ tx.transaction_code }} — {{ app_name }}{% endblock %}
+{% block page_title %}Transaction Details{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+  <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary btn-sm">&larr; Back to Ledger</a>
+  <form method="post" action="{{ url_for('transactions.delete', tx_id=tx.id) }}" data-confirm="Delete transaction {{ tx.transaction_code }} permanently?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-danger btn-sm">Delete Transaction</button>
+  </form>
+</div>
+
+<div class="grid grid-2">
+  <!-- Edit Form -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Edit Transaction</h3>
+        <p class="card-subtitle">{{ tx.transaction_code }} • Recorded {{ tx.created_at|ist_dt }} IST</p>
+      </div>
+      <span class="badge {% if tx.tx_type == 'income' %}badge-income{% else %}badge-expense{% endif %}">{{ tx.tx_type|title }}</span>
+    </div>
+
+    <form method="post" action="{{ url_for('transactions.edit', tx_id=tx.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Type *</label>
+          <select name="tx_type" class="form-control" data-tx-type-select="edit-cat-select" required>
+            <option value="expense" {% if tx.tx_type == 'expense' %}selected{% endif %}>Expense</option>
+            <option value="income" {% if tx.tx_type == 'income' %}selected{% endif %}>Income</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date *</label>
+          <input type="date" name="tx_date" value="{{ tx.tx_date.isoformat() }}" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (₹ INR) *</label>
+          <input type="number" name="amount" step="0.01" min="0.01" value="{{ tx.amount_paise|rupees }}" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category *</label>
+          <select id="edit-cat-select" name="category_id" class="form-control" required>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}" data-type="{{ cat.category_type }}" {% if cat.id == tx.category_id %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment Method *</label>
+          <select name="payment_method_id" class="form-control" required>
+            {% for pm in payment_methods %}
+              <option value="{{ pm.id }}" {% if pm.id == tx.payment_method_id %}selected{% endif %}>{{ pm.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tracker / Trip</label>
+          <select name="tracker_id" class="form-control">
+            <option value="">Unassigned (General)</option>
+            {% for trk in trackers %}
+              <option value="{{ trk.id }}" {% if tx.tracker_id == trk.id %}selected{% endif %}>[{{ trk.tracker_type|title }}] {{ trk.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Description *</label>
+          <input type="text" name="description" value="{{ tx.description }}" class="form-control" required maxlength="255">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Merchant / Recipient</label>
+          <input type="text" name="merchant" value="{{ tx.merchant }}" class="form-control" maxlength="120">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Subcategory</label>
+          <input type="text" name="subcategory" value="{{ tx.subcategory }}" class="form-control" maxlength="80">
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Add More Receipts (PDF or Image)</label>
+          <div class="receipt-dropzone" data-receipt-dropzone>
+            <input type="file" name="receipts" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple hidden>
+            <div><strong>Click or drop PDF / image receipt to attach</strong></div>
+          </div>
+          <div class="receipt-preview-list" data-receipt-preview></div>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Notes</label>
+          <textarea name="notes" rows="3" class="form-control">{{ tx.notes }}</textarea>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Receipt Attachments Preview Card -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Receipt Attachments ({{ tx.attachments|length }})</h3>
+        <p class="card-subtitle">Secure PDF &amp; Image storage</p>
+      </div>
+    </div>
+
+    {% if tx.attachments %}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        {% for att in tx.attachments %}
+          <div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg-surface-2);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <div>
+                <strong>{{ att.original_filename }}</strong>
+                <div class="text-muted" style="font-size:11.5px;">
+                  {{ att.file_ext|upper }} • {{ (att.file_size_bytes / 1024)|round(1) }} KB
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <a href="{{ url_for('transactions.view_attachment', att_id=att.id, download=1) }}" class="btn btn-secondary btn-sm">Download</a>
+                <form method="post" action="{{ url_for('transactions.delete_attachment', att_id=att.id) }}" data-confirm="Remove this receipt attachment?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                </form>
+              </div>
+            </div>
+
+            {% if att.file_ext in ['png', 'jpg', 'jpeg', 'webp'] %}
+              <a href="{{ url_for('transactions.view_attachment', att_id=att.id) }}" target="_blank">
+                <img src="{{ url_for('transactions.view_attachment', att_id=att.id) }}" alt="{{ att.original_filename }}" style="max-width:100%;max-height:280px;border-radius:8px;display:block;border:1px solid var(--border);">
+              </a>
+            {% elif att.file_ext == 'pdf' %}
+              <iframe src="{{ url_for('transactions.view_attachment', att_id=att.id) }}" title="{{ att.original_filename }}" style="width:100%;height:300px;border:1px solid var(--border);border-radius:8px;background:#fff;"></iframe>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h4>No receipts attached</h4>
+        <p>Use the dropzone on the left to attach a PDF bill or image screenshot to this transaction.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

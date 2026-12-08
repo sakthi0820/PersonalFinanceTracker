@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Transactions — {{ app_name }}{% endblock %}
+{% block page_title %}Transactions Ledger{% endblock %}
+
+{% block content %}
+<!-- Search & Advanced Filter Card -->
+<div class="card" style="margin-bottom:18px;">
+  <form method="get" action="{{ url_for('transactions.index') }}">
+    <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));">
+      <div class="form-group">
+        <label class="form-label">Search</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Description, merchant, ID...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select name="tx_type" class="form-control">
+          <option value="">All Types</option>
+          <option value="expense" {% if filters.tx_type == 'expense' %}selected{% endif %}>Expense</option>
+          <option value="income" {% if filters.tx_type == 'income' %}selected{% endif %}>Income</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select name="category_id" class="form-control">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if filters.category_id == cat.id %}selected{% endif %}>{{ cat.name }} ({{ cat.category_type }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Method</label>
+        <select name="payment_method_id" class="form-control">
+          <option value="">All Methods</option>
+          {% for pm in payment_methods %}
+            <option value="{{ pm.id }}" {% if filters.payment_method_id == pm.id %}selected{% endif %}>{{ pm.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tracker</label>
+        <select name="tracker_id" class="form-control">
+          <option value="">All Trackers</option>
+          <option value="unassigned" {% if filters.tracker_id == 'unassigned' %}selected{% endif %}>Unassigned Only</option>
+          {% for trk in trackers %}
+            <option value="{{ trk.id }}" {% if filters.tracker_id == trk.id|string %}selected{% endif %}>{{ trk.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">From Date</label>
+        <input type="date" name="start_date" value="{{ filters.start_date }}" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">To Date</label>
+        <input type="date" name="end_date" value="{{ filters.end_date }}" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Sort By</label>
+        <select name="sort" class="form-control">
+          <option value="date_desc" {% if filters.sort == 'date_desc' %}selected{% endif %}>Newest First</option>
+          <option value="date_asc" {% if filters.sort == 'date_asc' %}selected{% endif %}>Oldest First</option>
+          <option value="amount_desc" {% if filters.sort == 'amount_desc' %}selected{% endif %}>Highest Amount</option>
+          <option value="amount_asc" {% if filters.sort == 'amount_asc' %}selected{% endif %}>Lowest Amount</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;">
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+        <span>Matching: <strong>{{ filtered_count }}</strong></span>
+        <span>Income: <strong class="text-success">{{ filtered_income_paise|inr }}</strong></span>
+        <span>Expenses: <strong class="text-danger">{{ filtered_expense_paise|inr }}</strong></span>
+        <span>Net: <strong>{{ filtered_net_paise|inr }}</strong></span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a href="{{ url_for('transactions.index') }}" class="btn btn-secondary btn-sm">Reset</a>
+        <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Bulk Delete & Transactions Table -->
+<div class="card">
+  <form id="bulk-delete-form" method="post" action="{{ url_for('transactions.bulk_delete') }}" data-confirm="Delete all selected transactions and their attached receipts? This cannot be undone.">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="card-header">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <h3 class="card-title">Transactions</h3>
+        <button id="bulk-delete-btn" type="submit" class="btn btn-danger btn-sm" style="display:none;">
+          Delete Selected (<span id="bulk-selected-count">0</span>)
+        </button>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-open-modal="quick-add-modal">+ Add Transaction</button>
+    </div>
+
+    {% if transactions %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input type="checkbox" id="select-all-tx" aria-label="Select all transactions"></th>
+              <th>ID &amp; Date</th>
+              <th>Type</th>
+              <th>Description &amp; Merchant</th>
+              <th>Category</th>
+              <th>Method</th>
+              <th>Tracker</th>
+              <th>Receipt</th>
+              <th class="num">Amount</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tx in transactions %}
+              <tr>
+                <td><input type="checkbox" name="tx_ids" value="{{ tx.id }}" class="tx-row-check"></td>
+                <td style="white-space:nowrap;">
+                  <div style="font-weight:600;">{{ tx.tx_date|ddmmyyyy }}</div>
+                  <div class="text-muted" style="font-size:11px;">{{ tx.transaction_code }}</div>
+                </td>
+                <td>
+                  <span class="badge {% if tx.tx_type == 'income' %}badge-income{% else %}badge-expense{% endif %}">
+                    {{ tx.tx_type|title }}
+                  </span>
+                </td>
+                <td>
+                  <a href="{{ url_for('transactions.detail', tx_id=tx.id) }}" style="font-weight:600;">{{ tx.description }}</a>
+                  {% if tx.merchant %}<div class="text-muted" style="font-size:11.5px;">{{ tx.merchant }}</div>{% endif %}
+                </td>
+                <td>
+                  <span class="badge badge-neutral">{{ tx.category.name }}</span>
+                  {% if tx.subcategory %}<div class="text-muted" style="font-size:11px;">{{ tx.subcategory }}</div>{% endif %}
+                </td>
+                <td>{{ tx.payment_method.name }}</td>
+                <td>
+                  {% if tx.tracker %}
+                    <a href="{{ url_for('trackers.detail', tracker_id=tx.tracker.id) }}" class="badge badge-accent">{{ tx.tracker.name }}</a>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if tx.attachments %}
+                    <a href="{{ url_for('transactions.view_attachment', att_id=tx.attachments[0].id) }}" target="_blank" class="badge badge-info">
+                      {% if tx.attachments[0].file_ext == 'pdf' %}📄 PDF{% else %}🖼️ Image{% endif %}
+                      {% if tx.attachments|length > 1 %}+{{ tx.attachments|length - 1 }}{% endif %}
+                    </a>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="num {% if tx.tx_type == 'income' %}text-success{% else %}text-danger{% endif %}">
+                  {{ '+' if tx.tx_type == 'income' else '-' }}{{ tx.amount_paise|inr }}
+                </td>
+                <td>
+                  <a href="{{ url_for('transactions.detail', tx_id=tx.id) }}" class="btn btn-secondary btn-sm">View / Edit</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      {% if pagination.pages > 1 %}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">
+          <div class="text-muted" style="font-size:12.5px;">
+            Page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} total)
+          </div>
+          <div style="display:flex;gap:6px;">
+            {% if pagination.has_prev %}
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('transactions.index', page=pagination.prev_num, **filters) }}">&larr; Prev</a>
+            {% endif %}
+            {% if pagination.has_next %}
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('transactions.index', page=pagination.next_num, **filters) }}">Next &rarr;</a>
+            {% endif %}
+          </div>
+        </div>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h4>No matching transactions found</h4>
+        <p>Adjust your search filters or record a new transaction.</p>
+      </div>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const selectAll = document.getElementById("select-all-tx");
+    const checks = document.querySelectorAll(".tx-row-check");
+    const bulkBtn = document.getElementById("bulk-delete-btn");
+    const countSpan = document.getElementById("bulk-selected-count");
+
+    function updateBulkBar() {
+      const checked = Array.from(checks).filter(c => c.checked).length;
+      if (countSpan) countSpan.textContent = checked;
+      if (bulkBtn) bulkBtn.style.display = checked > 0 ? "inline-flex" : "none";
+    }
+
+    if (selectAll) {
+      selectAll.addEventListener("change", () => {
+        checks.forEach(c => { c.checked = selectAll.checked; });
+        updateBulkBar();
+      });
+    }
+    checks.forEach(c => c.addEventListener("change", updateBulkBar));
+  });
+</script>
+{% endblock %}

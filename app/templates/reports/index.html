@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; Downloads — {{ app_name }}{% endblock %}
+{% block page_title %}Reports, Analytics &amp; Download Center{% endblock %}
+
+{% block content %}
+<!-- Report Builder & Filter Bar -->
+<div class="card" style="margin-bottom:20px;">
+  <form method="get" action="{{ url_for('reports.index') }}">
+    <div class="form-grid" style="grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));">
+      <div class="form-group">
+        <label class="form-label">Report Type</label>
+        <select name="report_type" class="form-control">
+          {% for key, label in report_definitions %}
+            <option value="{{ key }}" {% if filters.report_type == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">From Date</label>
+        <input type="date" name="start_date" value="{{ filters.start_date.isoformat() if filters.start_date else '' }}" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">To Date</label>
+        <input type="date" name="end_date" value="{{ filters.end_date.isoformat() if filters.end_date else '' }}" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select name="tx_type" class="form-control">
+          <option value="">Income &amp; Expense</option>
+          <option value="expense" {% if filters.tx_type == 'expense' %}selected{% endif %}>Expense Only</option>
+          <option value="income" {% if filters.tx_type == 'income' %}selected{% endif %}>Income Only</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select name="category_id" class="form-control">
+          <option value="">All Categories</option>
+          {% for c in categories %}
+            <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Method</label>
+        <select name="payment_method_id" class="form-control">
+          <option value="">All Methods</option>
+          {% for pm in payment_methods %}
+            <option value="{{ pm.id }}" {% if filters.payment_method_id == pm.id %}selected{% endif %}>{{ pm.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tracker / Trip</label>
+        <select name="tracker_id" class="form-control">
+          <option value="">All / Entire Ledger</option>
+          {% for trk in trackers %}
+            <option value="{{ trk.id }}" {% if filters.tracker_id == trk.id %}selected{% endif %}>{{ trk.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary btn-sm">Generate Report</button>
+        <a href="{{ url_for('reports.index') }}" class="btn btn-secondary btn-sm">Reset Filters</a>
+      </div>
+
+      {% set export_params = {
+        'report_type': filters.report_type,
+        'start_date': filters.start_date.isoformat() if filters.start_date else '',
+        'end_date': filters.end_date.isoformat() if filters.end_date else '',
+        'category_id': filters.category_id or '',
+        'tx_type': filters.tx_type or '',
+        'payment_method_id': filters.payment_method_id or '',
+        'tracker_id': filters.tracker_id or ''
+      } %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="{{ url_for('reports.export', fmt='pdf', **export_params) }}" class="btn btn-danger btn-sm">⬇ Download PDF</a>
+        <a href="{{ url_for('reports.export', fmt='xlsx', **export_params) }}" class="btn btn-success btn-sm">⬇ Download Excel (.xlsx)</a>
+        <a href="{{ url_for('reports.export', fmt='csv', **export_params) }}" class="btn btn-secondary btn-sm">⬇ Download CSV</a>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Report Summary KPIs -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">{{ payload.title }}</h3>
+      <p class="card-subtitle">Period: {{ payload.range_label }} • Generated: {{ payload.generated_at }} IST</p>
+    </div>
+    <span class="badge badge-accent">{{ payload.summary.tx_count }} records</span>
+  </div>
+
+  <div class="grid grid-kpi">
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Total Income</span></div>
+      <div class="kpi-value text-success">{{ payload.summary.total_income_inr }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Total Expenses</span></div>
+      <div class="kpi-value text-danger">{{ payload.summary.total_expense_inr }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Net Position</span></div>
+      <div class="kpi-value">{{ payload.summary.net_inr }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Savings Rate</span></div>
+      <div class="kpi-value">{{ payload.summary.savings_pct }}%</div>
+    </div>
+  </div>
+</div>
+
+<!-- Breakdown & Visual Chart -->
+<div class="grid grid-2" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Breakdown Table</h3></div>
+    {% if payload.breakdown_rows %}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              {% for h in payload.breakdown_headers %}
+                <th>{{ h }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in payload.breakdown_rows %}
+              <tr>
+                <td style="font-weight:600;">{{ row.label }}</td>
+                <td>{{ row.col2 }}</td>
+                <td>{{ row.col3 }}</td>
+                <td>{{ row.col4 }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state"><p>No breakdown records match the selected filters.</p></div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Visual Breakdown</h3></div>
+    {% if payload.breakdown_rows %}
+      <div class="chart-box">
+        <canvas id="reportBarChart"></canvas>
+      </div>
+    {% else %}
+      <div class="empty-state"><p>No data available to plot.</p></div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Matching Transactions Preview -->
+<div class="card">
+  <div class="card-header">
+    <h3 class="card-title">Included Transactions ({{ payload.transactions|length }})</h3>
+  </div>
+  {% if payload.transactions %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>ID</th>
+            <th>Type</th>
+            <th>Category</th>
+            <th>Description</th>
+            <th>Method</th>
+            <th>Tracker</th>
+            <th class="num">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in payload.transactions[:100] %}
+            <tr>
+              <td style="white-space:nowrap;">{{ t.tx_date|ddmmyyyy }}</td>
+              <td class="text-muted" style="font-size:12px;">{{ t.transaction_code }}</td>
+              <td><span class="badge {% if t.tx_type=='income' %}badge-income{% else %}badge-expense{% endif %}">{{ t.tx_type|title }}</span></td>
+              <td>{{ t.category.name if t.category else '' }}</td>
+              <td><a href="{{ url_for('transactions.detail', tx_id=t.id) }}" style="font-weight:600;">{{ t.description }}</a></td>
+              <td>{{ t.payment_method.name if t.payment_method else '' }}</td>
+              <td>{{ t.tracker.name if t.tracker else '—' }}</td>
+              <td class="num">{{ t.amount_paise|inr }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><p>No transactions match these filters. Exports still safely generate an empty structured report.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const rows = {{ payload.breakdown_rows[:10] | tojson }};
+    if (rows.length > 0 && typeof Chart !== "undefined") {
+      const ctx = document.getElementById("reportBarChart");
+      const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+      new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: rows.map(r => r.label),
+          datasets: [{
+            label: "Amount (₹)",
+            data: rows.map(r => (r.raw_paise || 0) / 100.0),
+            backgroundColor: "#6366f1",
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: isDark ? "#94a3b8" : "#475569" }, grid: { display: false } },
+            y: {
+              beginAtZero: true,
+              ticks: { color: isDark ? "#94a3b8" : "#475569", callback: v => "₹" + Number(v).toLocaleString("en-IN") },
+              grid: { color: isDark ? "rgba(148,163,184,0.12)" : "rgba(15,23,42,0.08)" }
+            }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

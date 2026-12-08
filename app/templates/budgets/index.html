@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Budgets — {{ app_name }}{% endblock %}
+{% block page_title %}Budgets &amp; Threshold Alerts{% endblock %}
+
+{% block content %}
+{% if alerts %}
+  <div class="card" style="margin-bottom:18px;border-left:5px solid var(--warning);background:var(--bg-surface);">
+    <h3 class="card-title" style="margin-bottom:8px;">Active Budget Notifications ({{ alerts|length }})</h3>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      {% for al in alerts %}
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:8px;background:var(--bg-surface-2);">
+          <div>
+            <strong>{{ al.budget.name }}</strong>
+            <span class="text-muted" style="font-size:12px;">({{ al.period_label }})</span>
+          </div>
+          <span class="badge {% if al.alert_level in ['exceeded','reached_100'] %}badge-expense{% else %}badge-warning{% endif %}">
+            {{ al.alert_text }} • {{ al.spent_inr }} / {{ al.limit_inr }}
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="grid grid-2">
+  <!-- Create Budget Card -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Create New Budget</h3>
+        <p class="card-subtitle">Automated warnings at 75%, 90%, 100%, and exceeded</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('budgets.create') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Budget Name *</label>
+          <input type="text" name="name" class="form-control" required placeholder="e.g. December Overall Budget, Food Limit">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Budget Type *</label>
+          <select id="budget-scope-sel" name="scope" class="form-control">
+            <option value="monthly">Monthly Overall Budget</option>
+            <option value="category">Category-wise Budget</option>
+            <option value="tracker">Tracker-wise Budget</option>
+            <option value="custom">Custom Period Budget</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Limit Amount (₹ INR) *</label>
+          <input type="number" name="amount" step="0.01" min="1" class="form-control" required placeholder="e.g. 15000">
+        </div>
+
+        <div id="scope-category-wrap" class="form-group full" style="display:none;">
+          <label class="form-label">Expense Category</label>
+          <select name="category_id" class="form-control">
+            {% for cat in categories if cat.category_type == 'expense' %}
+              <option value="{{ cat.id }}">{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div id="scope-tracker-wrap" class="form-group full" style="display:none;">
+          <label class="form-label">Target Tracker</label>
+          <select name="tracker_id" class="form-control">
+            {% for trk in trackers %}
+              <option value="{{ trk.id }}">{{ trk.name }} ({{ trk.tracker_type|title }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div id="scope-month-wrap" class="form-group full">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Year</label>
+              <input type="number" name="period_year" value="{{ current_year }}" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Month (1-12)</label>
+              <input type="number" name="period_month" min="1" max="12" value="{{ current_month }}" class="form-control">
+            </div>
+          </div>
+        </div>
+
+        <div id="scope-custom-wrap" class="form-group full" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Start Date</label>
+              <input type="date" name="start_date" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label">End Date</label>
+              <input type="date" name="end_date" class="form-control">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+        <button type="submit" class="btn btn-primary">Save Budget</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Active & Paused Budgets List -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3 class="card-title">Configured Budgets ({{ budget_evals|length }})</h3>
+        <p class="card-subtitle">Real-time utilization from database</p>
+      </div>
+    </div>
+
+    {% if budget_evals %}
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        {% for ev in budget_evals %}
+          {% set b = ev.budget %}
+          <div style="padding:14px;border-radius:12px;background:var(--bg-surface-2);border:1px solid var(--border);opacity:{{ '1' if b.is_active else '0.6' }};">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+              <div>
+                <strong>{{ b.name }}</strong>
+                <div class="text-muted" style="font-size:12px;">
+                  {{ b.scope|title }} • {{ ev.period_label }}
+                  {% if b.category %}• {{ b.category.name }}{% endif %}
+                </div>
+              </div>
+              <span class="badge {% if ev.alert_level in ['exceeded','reached_100'] %}badge-expense{% elif ev.alert_level in ['warning_75','warning_90'] %}badge-warning{% else %}badge-income{% endif %}">
+                {{ ev.alert_text }}
+              </span>
+            </div>
+
+            <div class="progress-track" style="margin-bottom:8px;">
+              <div class="progress-fill {{ ev.alert_level }}" style="width:{{ [ev.utilization_pct, 100]|min }}%;"></div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+              <span>Spent: <strong>{{ ev.spent_inr }}</strong> of <strong>{{ ev.limit_inr }}</strong> ({{ ev.utilization_pct }}%)</span>
+              <div style="display:flex;gap:6px;">
+                <form method="post" action="{{ url_for('budgets.toggle', budget_id=b.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">{{ 'Pause' if b.is_active else 'Resume' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('budgets.delete', budget_id=b.id) }}" data-confirm="Delete budget '{{ b.name }}'?">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h4>No budgets configured</h4>
+        <p>Create a monthly, category, or tracker budget on the left to monitor your spending limits.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const scopeSel = document.getElementById("budget-scope-sel");
+    const catWrap = document.getElementById("scope-category-wrap");
+    const trkWrap = document.getElementById("scope-tracker-wrap");
+    const monWrap = document.getElementById("scope-month-wrap");
+    const cusWrap = document.getElementById("scope-custom-wrap");
+
+    function syncScope() {
+      const s = scopeSel.value;
+      catWrap.style.display = s === "category" ? "flex" : "none";
+      trkWrap.style.display = s === "tracker" ? "flex" : "none";
+      monWrap.style.display = (s === "monthly" || s === "category") ? "flex" : "none";
+      cusWrap.style.display = s === "custom" ? "flex" : "none";
+    }
+    scopeSel.addEventListener("change", syncScope);
+    syncScope();
+  });
+</script>
+{% endblock %}

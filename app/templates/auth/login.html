@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — Personal Finance Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body style="display:grid;place-items:center;min-height:100vh;padding:20px;">
+  <div class="card" style="width:100%;max-width:420px;padding:30px;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+      <div class="brand-mark">₹</div>
+      <div>
+        <h1 style="margin:0;font-size:20px;font-weight:800;">Personal Finance Manager</h1>
+        <div class="text-muted" style="font-size:12.5px;">Private Expense, Tracker &amp; Budget App</div>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="badge badge-{{ 'expense' if category=='danger' else 'income' if category=='success' else 'warning' }}" style="width:100%;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group" style="margin-bottom:14px;">
+        <label class="form-label" for="username">Username</label>
+        <input id="username" name="username" type="text" class="form-control" required autofocus placeholder="Enter username">
+      </div>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" name="password" type="password" class="form-control" required placeholder="Enter password">
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
+        <label style="display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
+          <input type="checkbox" name="remember" value="1"> Keep me signed in
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Sign In</button>
+    </form>
+
+    <div style="text-align:center;margin-top:18px;font-size:13px;" class="text-muted">
+      Need a separate personal account? <a href="{{ url_for('auth.register') }}" class="text-accent" style="font-weight:600;">Create Account</a>
+    </div>
+  </div>
+</body>
+</html>
