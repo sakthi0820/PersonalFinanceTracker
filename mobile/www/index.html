@@ -6,33 +6,62 @@
   <title>Personal Finance Manager</title>
   <link rel="stylesheet" href="css/mobile.css">
   <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
 </head>
 <body>
-  <!-- Optional Local App PIN Gate -->
-  <div id="pin-overlay" class="pin-overlay">
-    <div class="card" style="width:100%;max-width:340px;text-align:center;">
-      <div class="m-logo" style="margin:0 auto 12px;">₹</div>
-      <h3 style="margin:0 0 6px;">Unlock Finance Manager</h3>
-      <p class="text-muted" style="font-size:12.5px;margin:0 0 14px;">Stored locally on your device</p>
-      <form id="pin-unlock-form">
-        <input id="pin-unlock-input" type="password" inputmode="numeric" maxlength="8" class="form-control" placeholder="Enter PIN" style="text-align:center;font-size:18px;letter-spacing:0.25em;margin-bottom:10px;" required>
-        <div id="pin-error" class="text-danger" style="font-size:12px;margin-bottom:10px;"></div>
-        <button type="submit" class="btn btn-primary btn-full">Unlock</button>
+  <!-- Mobile Login Gate (Always shown first on launch) -->
+  <div id="auth-screen" class="pin-overlay open">
+    <div class="auth-mobile-card">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+        <div class="m-logo">₹</div>
+        <div>
+          <strong style="font-size:16px;display:block;letter-spacing:-0.02em;">Personal Finance Manager</strong>
+          <span class="text-muted" style="font-size:11.5px;">Private Ledger • INR</span>
+        </div>
+      </div>
+
+      <h2 id="auth-heading" style="margin:0 0 4px;font-size:20px;letter-spacing:-0.02em;">Sign in</h2>
+      <p id="auth-sub" class="text-muted" style="margin:0 0 16px;font-size:12.5px;">Unlock your private on-device financial vault.</p>
+
+      <form id="mobile-login-form">
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="m-login-user">Username *</label>
+          <input id="m-login-user" name="username" type="text" class="form-control" required placeholder="e.g. sakthi" autocomplete="username">
+        </div>
+        <div class="form-group" style="margin-bottom:14px;">
+          <label class="form-label" for="m-login-pass">Password *</label>
+          <input id="m-login-pass" name="password" type="password" class="form-control" required placeholder="Enter password" autocomplete="current-password">
+        </div>
+        <div id="auth-error" class="text-danger" style="font-size:12px;margin-bottom:10px;"></div>
+        <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-full">Sign in</button>
       </form>
+
+      <div id="auth-mode-note" class="text-muted" style="margin-top:12px;font-size:11.5px;text-align:center;">
+        All records are stored locally on your phone (IndexedDB).
+      </div>
     </div>
   </div>
 
+  <!-- Main App Shell (hidden behind auth-screen until signed in) -->
   <header class="m-header">
     <div class="m-brand">
       <div class="m-logo">₹</div>
       <div class="m-title-wrap">
         <strong>Finance Manager</strong>
-        <span>On-Device Storage • INR</span>
+        <span id="header-sub-status">On-Device • INR</span>
       </div>
     </div>
     <div class="m-header-actions">
-      <button id="m-theme-btn" type="button" class="icon-btn" aria-label="Toggle theme">
+      <button id="m-sync-open-btn" type="button" class="icon-btn" title="Settings &amp; Render Sync" aria-label="Settings and Sync">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+      </button>
+      <button id="m-theme-btn" type="button" class="icon-btn" title="Switch Theme" aria-label="Toggle theme">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+      <button id="m-logout-btn" type="button" class="icon-btn" title="Sign out" aria-label="Sign out">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
       </button>
     </div>
   </header>
@@ -55,9 +84,9 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/></svg>
       Trackers
     </button>
-    <button type="button" class="tab-btn" data-tab="more">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
-      More
+    <button type="button" class="tab-btn" data-tab="reports">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      Reports
     </button>
   </nav>
 
@@ -70,6 +99,7 @@
       </div>
       <form id="tx-form">
         <input type="hidden" name="id">
+        <input type="hidden" name="code">
         <div class="form-grid">
           <div class="form-group">
             <label class="form-label">Type</label>
@@ -169,7 +199,7 @@
   </div>
 
   <!-- Create Budget Sheet -->
-  <div id="budget-sheet" class="sheet-backdrop">
+  <div id="budget-sheet" class="sheet-backdrop" style="z-index:110;">
     <div class="sheet">
       <div class="sheet-head">
         <h3>New Budget</h3>
@@ -204,6 +234,60 @@
         </div>
         <button type="submit" class="btn btn-primary btn-full" style="margin-top:14px;">Save Budget</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Render Sync, Budgets & Local Backup Sheet -->
+  <div id="sync-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>Sync, Budgets &amp; Backup</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-sheet="sync-sheet">Close</button>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-head">
+          <h3>Two-Way Render Sync</h3>
+          <span id="sync-status-badge" class="badge badge-neutral">Local Only</span>
+        </div>
+        <form id="sync-config-form">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">Render Web App URL</label>
+            <input id="sync-url-input" name="serverUrl" type="url" class="form-control" placeholder="https://your-app.onrender.com">
+          </div>
+          <div class="form-grid" style="margin-bottom:8px;">
+            <div class="form-group">
+              <label class="form-label">Render Username</label>
+              <input id="sync-user-input" name="syncUser" type="text" class="form-control" placeholder="sakthi">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Render Password</label>
+              <input id="sync-pass-input" name="syncPass" type="password" class="form-control" placeholder="Only needed once">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="sync-now-btn" type="submit" class="btn btn-primary btn-sm" style="flex:1;">Sync Now with Render</button>
+          </div>
+        </form>
+        <div id="sync-last-info" class="text-muted" style="font-size:11.5px;margin-top:8px;"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-head">
+          <h3>Budgets &amp; Thresholds</h3>
+          <button class="btn btn-primary btn-sm" id="add-budget-btn">+ Budget</button>
+        </div>
+        <div id="sync-sheet-budgets"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:0;">
+        <div class="card-head"><h3>On-Device JSON Backup</h3></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="export-backup-btn">Export JSON</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="import-backup-btn">Restore JSON</button>
+        </div>
+        <input type="file" id="restore-json-input" accept=".json" hidden>
+      </div>
     </div>
   </div>
 

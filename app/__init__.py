@@ -175,6 +175,7 @@ def _register_blueprints(app: Flask) -> None:
     from app.routes.auth import auth_bp
     from app.routes.budgets import budgets_bp
     from app.routes.dashboard import dashboard_bp
+    from app.routes.mobile_api import mobile_api_bp
     from app.routes.reports import reports_bp
     from app.routes.settings import settings_bp
     from app.routes.trackers import trackers_bp
@@ -187,6 +188,7 @@ def _register_blueprints(app: Flask) -> None:
     app.register_blueprint(budgets_bp)
     app.register_blueprint(reports_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(mobile_api_bp)
 
 
 def _register_error_handlers(app: Flask) -> None:

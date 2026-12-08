@@ -1,4 +1,4 @@
-/* 100% Local On-Device Mobile Storage (IndexedDB) + Integer-Paise Math + IST Dates */
+/* 100% Local On-Device Mobile Storage (IndexedDB) + Auth + Render Two-Way Sync */
 
 window.PFMMobileDB = (function () {
   "use strict";
@@ -104,7 +104,18 @@ window.PFMMobileDB = (function () {
     if (!theme) await put("meta", { key: "theme", value: "dark" });
   }
 
-  // Exact Integer-Paise Helpers
+  async function sha256(text) {
+    const data = new TextEncoder().encode(text);
+    const hash = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function genTxCode(txDate) {
+    const d = (txDate || todayIST()).replace(/-/g, "");
+    const rnd = Math.random().toString(16).slice(2, 8).toUpperCase();
+    return `TXN-${d}-M${rnd}`;
+  }
+
   function toPaise(val) {
     const clean = String(val ?? "").replace(/[₹,\s]/g, "");
     if (!clean || isNaN(Number(clean))) throw new Error("Invalid amount");
@@ -149,105 +160,101 @@ window.PFMMobileDB = (function () {
     return `${d}-${m}-${y}`;
   }
 
-  async function seedDemoData() {
-    const existing = await getAll("transactions");
-    if (existing.some((t) => t.isDemo)) return { added: 0, alreadyPresent: true };
-
-    const cats = await getAll("categories");
-    const pms = await getAll("payment_methods");
-    const catByName = (name, type) => cats.find((c) => c.name === name && c.categoryType === type) || cats[0];
-    const pmByCode = (code) => pms.find((p) => p.code === code) || pms[0];
-
-    const today = todayIST();
-    const monthPrefix = today.slice(0, 7);
-
-    const delhiId = await put("trackers", {
-      name: "Delhi Heritage Trip",
-      trackerType: "trip",
-      destination: "New Delhi & Agra",
-      startDate: `${monthPrefix}-02`,
-      endDate: `${monthPrefix}-06`,
-      plannedBudgetPaise: 3500000,
-      status: "completed",
-      color: "#0284c7",
-      description: "5-day heritage & food trip",
-      isDemo: true,
-    });
-
-    const coorgId = await put("trackers", {
-      name: "Coorg Weekend Trip",
-      trackerType: "trip",
-      destination: "Madikeri, Coorg",
-      startDate: today,
-      endDate: today,
-      plannedBudgetPaise: 1800000,
-      status: "active",
-      color: "#059669",
-      description: "Coffee estate & road trip",
-      isDemo: true,
-    });
-
-    const samples = [
-      { txDate: `${monthPrefix}-01`, txType: "income", amountPaise: 8800000, categoryId: catByName("Salary", "income").id, paymentMethodId: pmByCode("bank_transfer").id, description: "Monthly Salary Credit", merchant: "Employer Payroll", trackerId: null },
-      { txDate: `${monthPrefix}-02`, txType: "expense", amountPaise: 1850000, categoryId: catByName("Rent", "expense").id, paymentMethodId: pmByCode("bank_transfer").id, description: "Apartment Monthly Rent", merchant: "Prestige Residency", trackerId: null },
-      { txDate: `${monthPrefix}-03`, txType: "expense", amountPaise: 389000, categoryId: catByName("Groceries", "expense").id, paymentMethodId: pmByCode("upi").id, description: "Weekly Fresh Groceries", merchant: "BigBasket", trackerId: null },
-      { txDate: `${monthPrefix}-04`, txType: "expense", amountPaise: 235000, categoryId: catByName("Electricity", "expense").id, paymentMethodId: pmByCode("upi").id, description: "Electricity Bill", merchant: "BESCOM", trackerId: null },
-      { txDate: `${monthPrefix}-02`, txType: "expense", amountPaise: 1140000, categoryId: catByName("Transportation", "expense").id, paymentMethodId: pmByCode("credit_card").id, description: "Round-trip Flight", merchant: "IndiGo", trackerId: delhiId },
-      { txDate: `${monthPrefix}-03`, txType: "expense", amountPaise: 850000, categoryId: catByName("Accommodation", "expense").id, paymentMethodId: pmByCode("credit_card").id, description: "Boutique Hotel Stay", merchant: "Bloomrooms", trackerId: delhiId },
-      { txDate: `${monthPrefix}-04`, txType: "expense", amountPaise: 245000, categoryId: catByName("Food", "expense").id, paymentMethodId: pmByCode("upi").id, description: "Old Delhi Food Walk", merchant: "Chandni Chowk", trackerId: delhiId },
-      { txDate: today, txType: "expense", amountPaise: 620000, categoryId: catByName("Accommodation", "expense").id, paymentMethodId: pmByCode("upi").id, description: "Coorg Homestay", merchant: "Coorg Mist", trackerId: coorgId },
-      { txDate: today, txType: "expense", amountPaise: 340000, categoryId: catByName("Transportation", "expense").id, paymentMethodId: pmByCode("upi").id, description: "Fuel & Highway Tolls", merchant: "IndianOil", trackerId: coorgId },
-    ];
-
-    for (let i = 0; i < samples.length; i++) {
-      const s = samples[i];
-      const d = s.txDate > today ? today : s.txDate;
-      await put("transactions", {
-        ...s,
-        txDate: d,
-        code: `TXN-MOB-${i + 1}`,
-        subcategory: "",
-        notes: "",
-        isDemo: true,
-        createdAt: new Date().toISOString(),
-      });
-    }
-
-    await put("budgets", {
-      name: "Monthly Spending Cap",
-      scope: "monthly",
-      amountPaise: 6500000,
-      categoryId: null,
-      trackerId: null,
-      isDemo: true,
-    });
-
-    return { added: samples.length, alreadyPresent: false };
-  }
-
-  async function clearDemoData() {
-    const txs = await getAll("transactions");
-    let removed = 0;
-    for (const t of txs) {
-      if (t.isDemo) {
-        await del("transactions", t.id);
-        removed++;
+  async function applyServerSnapshot(snap) {
+    // Merge categories from server
+    const localCats = await getAll("categories");
+    const catByKey = new Map(localCats.map((c) => [`${c.name.toLowerCase()}|${c.categoryType}`, c]));
+    for (const sc of snap.categories || []) {
+      const key = `${sc.name.toLowerCase()}|${sc.categoryType}`;
+      if (!catByKey.has(key)) {
+        const id = await put("categories", { name: sc.name, categoryType: sc.categoryType, color: sc.color || "#10b981", isTrip: !!sc.isTrip });
+        catByKey.set(key, { id, name: sc.name, categoryType: sc.categoryType });
       }
     }
-    const trks = await getAll("trackers");
-    for (const tr of trks) {
-      if (tr.isDemo) await del("trackers", tr.id);
+
+    const localPms = await getAll("payment_methods");
+    const pmByCode = new Map(localPms.map((p) => [p.code, p]));
+
+    // Merge trackers (map serverId -> localId)
+    const localTrks = await getAll("trackers");
+    const trkByKey = new Map(localTrks.map((t) => [`${t.name.toLowerCase()}|${t.trackerType}`, t]));
+    const serverTrkToLocal = new Map();
+    for (const st of snap.trackers || []) {
+      const key = `${st.name.toLowerCase()}|${st.trackerType}`;
+      let local = trkByKey.get(key);
+      if (!local) {
+        const id = await put("trackers", {
+          name: st.name,
+          trackerType: st.trackerType,
+          destination: st.destination || "",
+          startDate: st.startDate || null,
+          endDate: st.endDate || null,
+          plannedBudgetPaise: st.plannedBudgetPaise || 0,
+          status: st.status || "active",
+          color: st.color || "#059669",
+          description: st.description || "",
+          isDemo: false,
+        });
+        local = { id, name: st.name, trackerType: st.trackerType };
+        trkByKey.set(key, local);
+      }
+      if (st.serverId != null) serverTrkToLocal.set(st.serverId, local.id);
     }
-    const buds = await getAll("budgets");
-    for (const b of buds) {
-      if (b.isDemo) await del("budgets", b.id);
+
+    // Merge transactions by unique code (zero duplicates)
+    const localTxs = await getAll("transactions");
+    const txCodes = new Set(localTxs.map((t) => t.code).filter(Boolean));
+    let pulled = 0;
+    for (const stx of snap.transactions || []) {
+      if (stx.isDemo || txCodes.has(stx.code)) continue;
+      const cat = catByKey.get(`${(stx.categoryName || "other").toLowerCase()}|${stx.txType}`) || localCats[0];
+      const pm = pmByCode.get(stx.paymentMethodCode) || localPms[0];
+      const trkId = stx.trackerServerId ? (serverTrkToLocal.get(stx.trackerServerId) || null) : null;
+      await put("transactions", {
+        code: stx.code,
+        txDate: stx.txDate,
+        txType: stx.txType,
+        amountPaise: stx.amountPaise,
+        categoryId: cat.id,
+        subcategory: stx.subcategory || "",
+        description: stx.description,
+        paymentMethodId: pm.id,
+        merchant: stx.merchant || "",
+        notes: stx.notes || "",
+        trackerId: trkId,
+        isDemo: false,
+        createdAt: new Date().toISOString(),
+      });
+      txCodes.add(stx.code);
+      pulled++;
     }
-    return removed;
+
+    // Merge budgets
+    const localBuds = await getAll("budgets");
+    const budKeys = new Set(localBuds.map((b) => `${b.name.toLowerCase()}|${b.scope}`));
+    for (const sb of snap.budgets || []) {
+      if (sb.isDemo) continue;
+      const key = `${sb.name.toLowerCase()}|${sb.scope}`;
+      if (budKeys.has(key)) continue;
+      const cat = sb.categoryName ? catByKey.get(`${sb.categoryName.toLowerCase()}|expense`) : null;
+      const trkId = sb.trackerServerId ? (serverTrkToLocal.get(sb.trackerServerId) || null) : null;
+      await put("budgets", {
+        name: sb.name,
+        scope: sb.scope,
+        amountPaise: sb.amountPaise,
+        categoryId: cat ? cat.id : null,
+        trackerId: trkId,
+        isDemo: false,
+      });
+      budKeys.add(key);
+    }
+
+    return pulled;
   }
 
   return {
     open, getAll, getOne, put, del,
-    toPaise, formatINR, todayIST, formatDDMMYYYY,
-    seedDemoData, clearDemoData
+    sha256, genTxCode, toPaise, formatINR, todayIST, formatDDMMYYYY,
+    applyServerSnapshot,
   };
 })();

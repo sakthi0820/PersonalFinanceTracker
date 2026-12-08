@@ -379,7 +379,7 @@ html[data-theme="light"] .text-success { color: var(--emerald); }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
-/* PIN Lock Screen */
+/* Login & Lock Screen (shown first on app launch) */
 .pin-overlay {
   position: fixed;
   inset: 0;
@@ -389,6 +389,22 @@ html[data-theme="light"] .text-success { color: var(--emerald); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 20px;
+  overflow-y: auto;
 }
 .pin-overlay.open { display: flex; }
+
+.auth-mobile-card {
+  width: 100%;
+  max-width: 390px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 20px;
+}
+
+.export-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
