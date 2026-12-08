@@ -51,6 +51,13 @@ def add_mobile_cors(response):
     return response
 
 
+@mobile_api_bp.route("/ping", methods=["GET", "OPTIONS"])
+def mobile_ping():
+    if request.method == "OPTIONS":
+        return make_response("", 204)
+    return jsonify({"status": "ok"})
+
+
 @mobile_api_bp.route("/login", methods=["POST", "OPTIONS"])
 def mobile_login():
     if request.method == "OPTIONS":

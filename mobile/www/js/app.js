@@ -39,21 +39,25 @@
     const srvMeta = await DB.getOne("meta", "server_url");
     const userMeta = await DB.getOne("meta", "auth_user");
     const tokenMeta = await DB.getOne("meta", "sync_token");
+    const pinMeta = await DB.getOne("meta", "app_pin");
     state.serverUrl = srvMeta?.value || "";
     state.username = userMeta?.username || "";
     state.token = tokenMeta?.value || "";
 
-    setupAuthGate(userMeta);
+    setupAuthGate(userMeta, pinMeta);
     bindGlobalEvents();
   }
 
-  function setupAuthGate(userMeta) {
+  function setupAuthGate(userMeta, pinMeta = null) {
     const authScreen = document.getElementById("auth-screen");
     const heading = document.getElementById("auth-heading");
     const sub = document.getElementById("auth-sub");
     const btn = document.getElementById("auth-submit-btn");
     const errEl = document.getElementById("auth-error");
     const form = document.getElementById("mobile-login-form");
+    const pinWrap = document.getElementById("pin-quick-wrap");
+    const pinForm = document.getElementById("pin-quick-form");
+    const pinErr = document.getElementById("pin-quick-err");
 
     if (state.username) form.elements.username.value = state.username;
 
@@ -65,6 +69,28 @@
       heading.textContent = "Sign in";
       sub.textContent = "Enter your credentials to unlock your private on-device ledger.";
       btn.textContent = "Sign in";
+    }
+
+    if (pinWrap && pinMeta?.value && userMeta) {
+      pinWrap.style.display = "block";
+      pinForm.onsubmit = async (e) => {
+        e.preventDefault();
+        pinErr.textContent = "";
+        const val = document.getElementById("pin-quick-input").value.trim();
+        if (val !== pinMeta.value) {
+          pinErr.textContent = "Incorrect PIN.";
+          return;
+        }
+        document.getElementById("pin-quick-input").value = "";
+        state.username = userMeta.username;
+        state.authenticated = true;
+        authScreen.classList.remove("open");
+        await refreshState();
+        updateHeaderStatus();
+        render();
+      };
+    } else if (pinWrap) {
+      pinWrap.style.display = "none";
     }
 
     authScreen.classList.add("open");
@@ -145,31 +171,56 @@
     setTimeout(() => el.remove(), 3400);
   }
 
+  function normalizeServerUrl(rawInput) {
+    let raw = String(rawInput || "").trim();
+    if (!raw) return "";
+    if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+    try {
+      return new URL(raw).origin;
+    } catch (e) {
+      return raw.replace(/\/+$/, "");
+    }
+  }
+
   async function performRenderSync(silent = false) {
-    const url = (document.getElementById("sync-url-input")?.value || state.serverUrl || "").trim().replace(/\/+$/, "");
+    const url = normalizeServerUrl(document.getElementById("sync-url-input")?.value || state.serverUrl);
     const syncUser = (document.getElementById("sync-user-input")?.value || state.username || "").trim();
     const syncPass = document.getElementById("sync-pass-input")?.value || "";
+    const syncBtn = document.getElementById("sync-now-btn");
     if (!url) {
       if (!silent) showToast("Enter your Render URL first.");
       return;
+    }
+    state.serverUrl = url;
+    await DB.put("meta", { key: "server_url", value: url });
+    if (document.getElementById("sync-url-input")) {
+      document.getElementById("sync-url-input").value = url;
+    }
+    if (syncBtn) {
+      syncBtn.disabled = true;
+      syncBtn.textContent = "Connecting to Render...";
     }
     try {
       if (!state.token || (syncUser && syncPass)) {
         if (!syncUser || !syncPass) {
           throw new Error("Enter your Render username & password once to authorize sync.");
         }
+        if (syncBtn) syncBtn.textContent = "Signing in to Render...";
         const loginRes = await fetch(`${url}/api/mobile/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username: syncUser, password: syncPass }),
         });
-        const loginData = await loginRes.json();
-        if (!loginRes.ok) throw new Error(loginData.error || "Render login failed.");
+        const loginText = await loginRes.text();
+        let loginData = {};
+        try { loginData = JSON.parse(loginText); } catch (e) {}
+        if (!loginRes.ok) throw new Error(loginData.error || `Render login failed (HTTP ${loginRes.status}).`);
         state.token = loginData.token;
         await DB.put("meta", { key: "sync_token", value: state.token });
         const passEl = document.getElementById("sync-pass-input");
         if (passEl) passEl.value = "";
       }
+      if (syncBtn) syncBtn.textContent = "Syncing records...";
       const catMap = new Map(state.categories.map((c) => [c.id, c]));
       const pmMap = new Map(state.paymentMethods.map((p) => [p.id, p]));
       const payload = {
@@ -193,8 +244,15 @@
         },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Sync failed.");
+      const resText = await res.text();
+      let data = {};
+      try { data = JSON.parse(resText); } catch (e) {}
+      if (res.status === 401) {
+        state.token = "";
+        await DB.put("meta", { key: "sync_token", value: "" });
+        throw new Error("Session expired. Enter your Render password and tap Sync again.");
+      }
+      if (!res.ok) throw new Error(data.error || `Sync failed (HTTP ${res.status}).`);
 
       state.serverUrl = url;
       await DB.put("meta", { key: "server_url", value: url });
@@ -205,10 +263,15 @@
       updateHeaderStatus();
       const info = document.getElementById("sync-last-info");
       if (info) info.textContent = `Last synced at ${syncStamp} · Pushed ${data.pushed_transactions}, Pulled ${pulled}`;
-      if (!silent) showToast(`Synced with Render (+${data.pushed_transactions} sent, +${pulled} received).`);
+      if (!silent) showToast(`Synced (+${data.pushed_transactions} sent, +${pulled} pulled).`);
       render();
     } catch (err) {
-      if (!silent) showToast(err.message || "Could not reach Render server.");
+      if (!silent) showToast(err.message || "Could not reach Render server (check internet or URL).");
+    } finally {
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.textContent = "Sync Now with Render";
+      }
     }
   }
 
@@ -1045,9 +1108,21 @@
     document.getElementById("m-logout-btn").onclick = async () => {
       state.authenticated = false;
       const authMeta = await DB.getOne("meta", "auth_user");
-      setupAuthGate(authMeta);
+      const pinMeta = await DB.getOne("meta", "app_pin");
+      setupAuthGate(authMeta, pinMeta);
       showToast("Signed out.");
     };
+
+    const setPinBtn = document.getElementById("set-pin-btn");
+    if (setPinBtn) {
+      setPinBtn.onclick = async () => {
+        const pin = prompt("Enter a 4-digit Quick PIN (leave blank to disable PIN unlock):");
+        if (pin === null) return;
+        const clean = pin.trim();
+        await DB.put("meta", { key: "app_pin", value: clean });
+        showToast(clean ? "Quick PIN enabled." : "Quick PIN disabled.");
+      };
+    }
 
     document.querySelectorAll("[data-close-sheet]").forEach((b) => {
       b.onclick = () => document.getElementById(b.dataset.closeSheet).classList.remove("open");

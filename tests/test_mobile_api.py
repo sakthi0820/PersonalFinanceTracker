@@ -4,6 +4,10 @@ from app.models import Budget, Category, Tracker, Transaction
 
 
 def test_mobile_login_and_two_way_sync(app, client, user_obj):
+    ping = client.get("/api/mobile/ping")
+    assert ping.status_code == 200
+    assert ping.get_json()["status"] == "ok"
+
     # Invalid login rejected
     bad = client.post(
         "/api/mobile/login",
