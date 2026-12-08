@@ -10,7 +10,7 @@
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
         <span class="badge badge-accent">{{ tracker.tracker_type|title }}</span>
         <span class="badge {% if tracker.status == 'active' %}badge-income{% elif tracker.status == 'completed' %}badge-info{% else %}badge-neutral{% endif %}">{{ tracker.status|title }}</span>
-        {% if tracker.destination %}<span class="badge badge-neutral">📍 {{ tracker.destination }}</span>{% endif %}
+        {% if tracker.destination %}<span class="badge badge-neutral">{{ tracker.destination }}</span>{% endif %}
         {% if tracker.start_date or tracker.end_date %}
           <span class="text-muted" style="font-size:12.5px;">
             {{ tracker.start_date|ddmmyyyy if tracker.start_date else 'Start' }} &rarr; {{ tracker.end_date|ddmmyyyy if tracker.end_date else 'Ongoing' }}
@@ -154,7 +154,7 @@
               <td style="white-space:nowrap;">{{ tx.tx_date|ddmmyyyy }}</td>
               <td>
                 <a href="{{ url_for('transactions.detail', tx_id=tx.id) }}" style="font-weight:600;">{{ tx.description }}</a>
-                {% if tx.attachments %}<span class="badge badge-info">📎 {{ tx.attachments|length }}</span>{% endif %}
+                {% if tx.attachments %}<span class="badge badge-info">{{ tx.attachments|length }} file</span>{% endif %}
               </td>
               <td><span class="badge badge-neutral">{{ tx.category.name }}</span></td>
               <td>{{ tx.payment_method.name }}</td>

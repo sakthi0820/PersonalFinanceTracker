@@ -1,4 +1,4 @@
-/* Chart.js helper utilities with theme-aware colors and INR tooltips */
+/* Chart.js helper utilities with bespoke Mercury/Linear palette and INR tooltips */
 
 window.PFMCharts = (function () {
   "use strict";
@@ -6,9 +6,11 @@ window.PFMCharts = (function () {
   function themePalette() {
     const isDark = document.documentElement.getAttribute("data-theme") !== "light";
     return {
-      text: isDark ? "#94a3b8" : "#475569",
-      grid: isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(15, 23, 42, 0.08)",
-      surface: isDark ? "#131c2e" : "#ffffff",
+      text: isDark ? "#9ca3af" : "#4b5563",
+      grid: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(17, 24, 39, 0.06)",
+      surface: isDark ? "#13161d" : "#ffffff",
+      barIncome: isDark ? "rgba(16, 185, 129, 0.85)" : "rgba(5, 150, 105, 0.85)",
+      barExpense: isDark ? "rgba(244, 63, 94, 0.78)" : "rgba(220, 38, 38, 0.78)",
     };
   }
 
@@ -30,16 +32,18 @@ window.PFMCharts = (function () {
         labels: labels,
         datasets: [
           {
-            label: "Income (₹)",
+            label: "Income",
             data: incomeData,
-            backgroundColor: "rgba(16, 185, 129, 0.85)",
-            borderRadius: 6,
+            backgroundColor: p.barIncome,
+            borderRadius: 5,
+            barPercentage: 0.65,
           },
           {
-            label: "Expenses (₹)",
+            label: "Expenses",
             data: expenseData,
-            backgroundColor: "rgba(239, 68, 68, 0.82)",
-            borderRadius: 6,
+            backgroundColor: p.barExpense,
+            borderRadius: 5,
+            barPercentage: 0.65,
           },
         ],
       },
@@ -47,7 +51,7 @@ window.PFMCharts = (function () {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { labels: { color: p.text } },
+          legend: { labels: { color: p.text, boxWidth: 10, usePointStyle: true, pointStyle: "circle" } },
           tooltip: {
             callbacks: {
               label: (item) => `${item.dataset.label}: ${formatINRTooltip(item.parsed.y)}`,
@@ -55,21 +59,23 @@ window.PFMCharts = (function () {
           },
         },
         scales: {
-          x: { ticks: { color: p.text }, grid: { display: false } },
+          x: { ticks: { color: p.text, font: { size: 11 } }, grid: { display: false } },
           y: {
             beginAtZero: true,
             ticks: {
               color: p.text,
+              font: { size: 11 },
               callback: (v) => "₹" + Number(v).toLocaleString("en-IN"),
             },
             grid: { color: p.grid },
+            border: { display: false },
           },
         },
       },
     });
   }
 
-  function renderLineTrendChart(canvasId, labels, values, labelName = "Expense (₹)", color = "#6366f1") {
+  function renderLineTrendChart(canvasId, labels, values, labelName = "Expense", color = "#10b981") {
     const ctx = document.getElementById(canvasId);
     if (!ctx || typeof Chart === "undefined") return null;
     const p = themePalette();
@@ -82,10 +88,12 @@ window.PFMCharts = (function () {
             label: labelName,
             data: values,
             borderColor: color,
-            backgroundColor: color + "26",
+            backgroundColor: color + "1F",
+            borderWidth: 2,
             fill: true,
             tension: 0.32,
-            pointRadius: 4,
+            pointRadius: 3.5,
+            pointHoverRadius: 5,
           },
         ],
       },
@@ -93,7 +101,7 @@ window.PFMCharts = (function () {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { labels: { color: p.text } },
+          legend: { labels: { color: p.text, boxWidth: 10, usePointStyle: true, pointStyle: "circle" } },
           tooltip: {
             callbacks: {
               label: (item) => `${item.dataset.label}: ${formatINRTooltip(item.parsed.y)}`,
@@ -101,14 +109,16 @@ window.PFMCharts = (function () {
           },
         },
         scales: {
-          x: { ticks: { color: p.text }, grid: { display: false } },
+          x: { ticks: { color: p.text, font: { size: 11 } }, grid: { display: false } },
           y: {
             beginAtZero: true,
             ticks: {
               color: p.text,
+              font: { size: 11 },
               callback: (v) => "₹" + Number(v).toLocaleString("en-IN"),
             },
             grid: { color: p.grid },
+            border: { display: false },
           },
         },
       },
@@ -135,12 +145,9 @@ window.PFMCharts = (function () {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: "66%",
+        cutout: "72%",
         plugins: {
-          legend: {
-            position: "bottom",
-            labels: { color: p.text, boxWidth: 12, padding: 12 },
-          },
+          legend: { display: false },
           tooltip: {
             callbacks: {
               label: (item) => `${item.label}: ${formatINRTooltip(item.parsed)}`,

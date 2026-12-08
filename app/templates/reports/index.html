@@ -76,9 +76,9 @@
         'tracker_id': filters.tracker_id or ''
       } %}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a href="{{ url_for('reports.export', fmt='pdf', **export_params) }}" class="btn btn-danger btn-sm">⬇ Download PDF</a>
-        <a href="{{ url_for('reports.export', fmt='xlsx', **export_params) }}" class="btn btn-success btn-sm">⬇ Download Excel (.xlsx)</a>
-        <a href="{{ url_for('reports.export', fmt='csv', **export_params) }}" class="btn btn-secondary btn-sm">⬇ Download CSV</a>
+        <a href="{{ url_for('reports.export', fmt='pdf', **export_params) }}" class="btn btn-danger btn-sm">Export PDF</a>
+        <a href="{{ url_for('reports.export', fmt='xlsx', **export_params) }}" class="btn btn-success btn-sm">Export Excel (.xlsx)</a>
+        <a href="{{ url_for('reports.export', fmt='csv', **export_params) }}" class="btn btn-secondary btn-sm">Export CSV</a>
       </div>
     </div>
   </form>
@@ -213,7 +213,7 @@
           datasets: [{
             label: "Amount (₹)",
             data: rows.map(r => (r.raw_paise || 0) / 100.0),
-            backgroundColor: "#6366f1",
+            backgroundColor: "#10b981",
             borderRadius: 6
           }]
         },

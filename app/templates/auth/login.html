@@ -1,53 +1,101 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In — Personal Finance Manager</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body style="display:grid;place-items:center;min-height:100vh;padding:20px;">
-  <div class="card" style="width:100%;max-width:420px;padding:30px;">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-      <div class="brand-mark">₹</div>
-      <div>
-        <h1 style="margin:0;font-size:20px;font-weight:800;">Personal Finance Manager</h1>
-        <div class="text-muted" style="font-size:12.5px;">Private Expense, Tracker &amp; Budget App</div>
+<body>
+  <div class="auth-split">
+    <section class="auth-showcase">
+      <div style="display:flex;align-items:center;gap:10px;position:relative;z-index:2;">
+        <div style="width:30px;height:30px;border-radius:8px;background:#10b981;color:#052e16;display:grid;place-items:center;font-weight:700;">₹</div>
+        <span style="font-weight:600;font-size:14.5px;letter-spacing:-0.01em;">Personal Finance Manager</span>
       </div>
-    </div>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="badge badge-{{ 'expense' if category=='danger' else 'income' if category=='success' else 'warning' }}" style="width:100%;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
-            {{ message }}
+      <div class="auth-showcase-inner">
+        <div class="auth-eyebrow">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Private Financial Ledger
+        </div>
+        <h1 class="auth-headline">Every rupee accounted for. Zero guesswork.</h1>
+        <p class="auth-lead">
+          Track personal cashflow, isolate trip and event budgets without double-counting, attach PDF bills or photos, and export audit-ready reports.
+        </p>
+
+        <div class="auth-preview-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <span style="font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:#9ca3af;">Ledger Snapshot (INR)</span>
+            <span style="font-size:11px;color:#10b981;font-weight:600;">Asia/Kolkata • DD-MM-YYYY</span>
           </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+          <div class="auth-preview-row">
+            <span style="color:#9ca3af;">Integer-paise arithmetic</span>
+            <strong class="num" style="color:#ffffff;">Exact to ₹0.01</strong>
+          </div>
+          <div class="auth-preview-row">
+            <span style="color:#9ca3af;">Independent Trip &amp; Event Trackers</span>
+            <strong style="color:#10b981;">Zero double-counting</strong>
+          </div>
+          <div class="auth-preview-row">
+            <span style="color:#9ca3af;">Receipt Storage</span>
+            <strong style="color:#ffffff;">PDF, PNG, JPG, WEBP</strong>
+          </div>
+        </div>
+      </div>
 
-    <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="form-group" style="margin-bottom:14px;">
-        <label class="form-label" for="username">Username</label>
-        <input id="username" name="username" type="text" class="form-control" required autofocus placeholder="Enter username">
+      <div style="font-size:12px;color:#6b7280;position:relative;z-index:2;">
+        Protected by PBKDF2-SHA256 password hashing &amp; CSRF session isolation.
       </div>
-      <div class="form-group" style="margin-bottom:14px;">
-        <label class="form-label" for="password">Password</label>
-        <input id="password" name="password" type="password" class="form-control" required placeholder="Enter password">
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;">
-        <label style="display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
-          <input type="checkbox" name="remember" value="1"> Keep me signed in
-        </label>
-      </div>
-      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Sign In</button>
-    </form>
+    </section>
 
-    <div style="text-align:center;margin-top:18px;font-size:13px;" class="text-muted">
-      Need a separate personal account? <a href="{{ url_for('auth.register') }}" class="text-accent" style="font-weight:600;">Create Account</a>
-    </div>
+    <section class="auth-panel">
+      <div class="auth-form-box">
+        <div style="margin-bottom:24px;">
+          <h2>Welcome back</h2>
+          <p class="text-muted" style="margin:0;font-size:13.5px;">Sign in to your private financial workspace.</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="badge badge-{{ 'expense' if category=='danger' else 'income' if category=='success' else 'warning' }}" style="width:100%;padding:9px 12px;border-radius:8px;margin-bottom:14px;font-size:12.5px;">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="form-label" for="username">Username</label>
+            <input id="username" name="username" type="text" class="form-control" required autofocus placeholder="Enter your username">
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="form-label" for="password">Password</label>
+            <div class="password-wrap">
+              <input id="password" name="password" type="password" class="form-control" required placeholder="Enter your password" style="padding-right:38px;">
+              <button type="button" class="password-toggle" onclick="const p=document.getElementById('password');p.type=p.type==='password'?'text':'password';" aria-label="Toggle password visibility">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+            <label style="display:flex;align-items:center;gap:7px;font-size:12.75px;color:var(--text-secondary);cursor:pointer;">
+              <input type="checkbox" name="remember" value="1"> Keep me signed in
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:10px 14px;">Sign in to workspace</button>
+        </form>
+
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);text-align:center;font-size:13px;" class="text-muted">
+          Setting up a separate account? <a href="{{ url_for('auth.register') }}" style="color:var(--text-primary);font-weight:600;">Create workspace</a>
+        </div>
+      </div>
+    </section>
   </div>
 </body>
 </html>

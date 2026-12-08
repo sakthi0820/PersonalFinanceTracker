@@ -145,7 +145,7 @@
                 <td>
                   {% if tx.attachments %}
                     <a href="{{ url_for('transactions.view_attachment', att_id=tx.attachments[0].id) }}" target="_blank" class="badge badge-info">
-                      {% if tx.attachments[0].file_ext == 'pdf' %}📄 PDF{% else %}🖼️ Image{% endif %}
+                      {% if tx.attachments[0].file_ext == 'pdf' %}PDF{% else %}IMG{% endif %}
                       {% if tx.attachments|length > 1 %}+{{ tx.attachments|length - 1 }}{% endif %}
                     </a>
                   {% else %}

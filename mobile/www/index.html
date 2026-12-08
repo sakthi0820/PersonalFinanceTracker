@@ -1,106 +1,213 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Personal Finance Manager</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #090d16;
-      color: #f1f5f9;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-    .card {
-      width: 100%;
-      max-width: 400px;
-      background: #131c2e;
-      border: 1px solid rgba(148,163,184,0.18);
-      border-radius: 20px;
-      padding: 26px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
-    }
-    .logo {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #6366f1, #06b6d4);
-      display: grid;
-      place-items: center;
-      font-size: 26px;
-      font-weight: 800;
-      color: #fff;
-      margin-bottom: 14px;
-    }
-    h1 { font-size: 20px; margin: 0 0 6px; }
-    p { font-size: 13.5px; color: #94a3b8; margin: 0 0 18px; line-height: 1.5; }
-    label { display: block; font-size: 12.5px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
-    input {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(148,163,184,0.28);
-      background: #0d1422;
-      color: #f1f5f9;
-      font-size: 14px;
-      margin-bottom: 14px;
-    }
-    button {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #6366f1;
-      color: #fff;
-      font-size: 14.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .hint { margin-top: 14px; font-size: 12px; color: #64748b; }
-  </style>
+  <link rel="stylesheet" href="css/mobile.css">
+  <script src="vendor/chart.umd.min.js"></script>
 </head>
 <body>
-  <div class="card">
-    <div class="logo">₹</div>
-    <h1>Personal Finance Manager</h1>
-    <p>Enter your deployed Render server URL (or local Wi-Fi URL) to connect your mobile app to your synced financial database.</p>
-    <form id="connect-form">
-      <label for="server-url">Server URL</label>
-      <input id="server-url" type="url" placeholder="https://personal-finance-manager.onrender.com" required>
-      <button type="submit">Connect &amp; Open App</button>
-    </form>
-    <div class="hint" id="status-msg"></div>
+  <!-- Optional Local App PIN Gate -->
+  <div id="pin-overlay" class="pin-overlay">
+    <div class="card" style="width:100%;max-width:340px;text-align:center;">
+      <div class="m-logo" style="margin:0 auto 12px;">₹</div>
+      <h3 style="margin:0 0 6px;">Unlock Finance Manager</h3>
+      <p class="text-muted" style="font-size:12.5px;margin:0 0 14px;">Stored locally on your device</p>
+      <form id="pin-unlock-form">
+        <input id="pin-unlock-input" type="password" inputmode="numeric" maxlength="8" class="form-control" placeholder="Enter PIN" style="text-align:center;font-size:18px;letter-spacing:0.25em;margin-bottom:10px;" required>
+        <div id="pin-error" class="text-danger" style="font-size:12px;margin-bottom:10px;"></div>
+        <button type="submit" class="btn btn-primary btn-full">Unlock</button>
+      </form>
+    </div>
   </div>
-  <script>
-    const KEY = "pfm_server_url";
-    const input = document.getElementById("server-url");
-    const statusMsg = document.getElementById("status-msg");
-    const saved = localStorage.getItem(KEY) || "https://personal-finance-manager.onrender.com";
-    input.value = saved;
 
-    // Auto-connect if a custom URL was previously saved and ?setup=1 is not set
-    const params = new URLSearchParams(window.location.search);
-    if (localStorage.getItem(KEY) && !params.get("setup")) {
-      statusMsg.textContent = "Connecting to " + localStorage.getItem(KEY) + " ...";
-      window.location.replace(localStorage.getItem(KEY));
-    }
+  <header class="m-header">
+    <div class="m-brand">
+      <div class="m-logo">₹</div>
+      <div class="m-title-wrap">
+        <strong>Finance Manager</strong>
+        <span>On-Device Storage • INR</span>
+      </div>
+    </div>
+    <div class="m-header-actions">
+      <button id="m-theme-btn" type="button" class="icon-btn" aria-label="Toggle theme">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+    </div>
+  </header>
 
-    document.getElementById("connect-form").addEventListener("submit", function (e) {
-      e.preventDefault();
-      let url = input.value.trim().replace(/\/+$/, "");
-      if (!/^https?:\/\//i.test(url)) {
-        url = "https://" + url;
-      }
-      localStorage.setItem(KEY, url);
-      statusMsg.textContent = "Connecting to " + url + " ...";
-      window.location.href = url;
-    });
-  </script>
+  <main id="app-view" class="m-main"></main>
+
+  <nav class="m-tabbar">
+    <button type="button" class="tab-btn active" data-tab="home">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+      Home
+    </button>
+    <button type="button" class="tab-btn" data-tab="ledger">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      Ledger
+    </button>
+    <button id="m-fab-add" type="button" class="fab-btn" aria-label="Add transaction">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" class="tab-btn" data-tab="trackers">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/></svg>
+      Trackers
+    </button>
+    <button type="button" class="tab-btn" data-tab="more">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      More
+    </button>
+  </nav>
+
+  <!-- Transaction Sheet -->
+  <div id="tx-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 id="tx-sheet-title">Record Transaction</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-sheet="tx-sheet">Close</button>
+      </div>
+      <form id="tx-form">
+        <input type="hidden" name="id">
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Type</label>
+            <select name="txType" class="form-control">
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" name="txDate" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount (₹ INR)</label>
+            <input type="number" name="amount" step="0.01" min="0.01" class="form-control" required placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category</label>
+            <select name="categoryId" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method</label>
+            <select name="paymentMethodId" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tracker / Trip</label>
+            <select name="trackerId" class="form-control"></select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Description *</label>
+            <input type="text" name="description" class="form-control" required placeholder="What was this for?">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Merchant / Recipient</label>
+            <input type="text" name="merchant" class="form-control" placeholder="Optional">
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Attach Receipt (PDF or Image — stored on device)</label>
+            <div id="m-dropzone" class="dropzone">
+              <input id="m-receipt-input" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,image/*,application/pdf" multiple hidden>
+              <strong>Tap to attach PDF or Photo receipt</strong>
+            </div>
+            <div id="tx-receipts-list"></div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Notes</label>
+            <textarea name="notes" rows="2" class="form-control"></textarea>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button id="tx-delete-btn" type="button" class="btn btn-danger">Delete</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;">Save on Device</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Tracker Sheet -->
+  <div id="tracker-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>Create Tracker / Trip</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-sheet="tracker-sheet">Close</button>
+      </div>
+      <form id="tracker-form">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Name *</label>
+            <input type="text" name="name" class="form-control" required placeholder="e.g. Goa Trip, Birthday">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type</label>
+            <select name="trackerType" class="form-control">
+              <option value="trip">Trip</option>
+              <option value="event">Event</option>
+              <option value="shopping">Shopping</option>
+              <option value="project">Project</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Budget (₹)</label>
+            <input type="number" name="plannedBudget" step="0.01" min="0" class="form-control" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Destination</label>
+            <input type="text" name="destination" class="form-control" placeholder="Optional">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="color" name="color" value="#059669" class="form-control" style="height:38px;padding:2px;">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" style="margin-top:14px;">Create Tracker</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Budget Sheet -->
+  <div id="budget-sheet" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>New Budget</h3>
+        <button type="button" class="btn btn-secondary btn-sm" data-close-sheet="budget-sheet">Close</button>
+      </div>
+      <form id="budget-form">
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label">Budget Name *</label>
+            <input type="text" name="name" class="form-control" required placeholder="e.g. Monthly Cap">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Scope</label>
+            <select name="scope" class="form-control">
+              <option value="monthly">Monthly Overall</option>
+              <option value="category">Category</option>
+              <option value="tracker">Tracker</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Limit (₹ INR) *</label>
+            <input type="number" name="amount" step="0.01" min="1" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Category (if Category)</label>
+            <select name="categoryId" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tracker (if Tracker)</label>
+            <select name="trackerId" class="form-control"></select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" style="margin-top:14px;">Save Budget</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

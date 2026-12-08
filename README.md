@@ -99,9 +99,11 @@ Covers authentication, exact paise math & Indian formatting, transaction CRUD, P
 
 ## Android Mobile Application (`.apk`)
 
-The `mobile/` folder contains a Capacitor Android application synced with your Flask/Render backend so your laptop and Android phone share the same PostgreSQL database:
-- Supports PDF & image receipt uploads, native Android Downloads (PDF / Excel / CSV / ZIP backups), and custom `₹` app icon.
-- On first launch, enter your live Render HTTPS URL (or local Wi-Fi URL if running `APP_HOST=0.0.0.0 python run.py`).
+The `mobile/` folder contains a **100% offline-first** Capacitor Android application (`com.sakthi.personalfinance`) that stores all transactions, trackers, trips, budgets, and PDF/image receipts **privately on your own mobile device's local storage (IndexedDB)**—no external server or cloud database required.
+
+- Opens straight into the app (optional 4-digit on-device PIN lock in **More -> Set / Clear App PIN**).
+- Supports CSV export and full JSON Backup & Restore (compatible for transferring backups).
+- Includes native Android `DownloadManager` support and custom `₹` launcher icons.
 
 ### Download the `.apk` Automatically via GitHub Actions
 Once you push this repository to GitHub:

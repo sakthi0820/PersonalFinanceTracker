@@ -1,60 +1,79 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Create Account — Personal Finance Manager</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body style="display:grid;place-items:center;min-height:100vh;padding:20px;">
-  <div class="card" style="width:100%;max-width:440px;padding:30px;">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
-      <div class="brand-mark">₹</div>
-      <div>
-        <h1 style="margin:0;font-size:20px;font-weight:800;">Create Account</h1>
-        <div class="text-muted" style="font-size:12.5px;">Isolated personal financial workspace</div>
+<body>
+  <div class="auth-split">
+    <section class="auth-showcase">
+      <div style="display:flex;align-items:center;gap:10px;position:relative;z-index:2;">
+        <div style="width:30px;height:30px;border-radius:8px;background:#10b981;color:#052e16;display:grid;place-items:center;font-weight:700;">₹</div>
+        <span style="font-weight:600;font-size:14.5px;">Personal Finance Manager</span>
       </div>
-    </div>
+      <div class="auth-showcase-inner">
+        <div class="auth-eyebrow">Isolated Multi-User Architecture</div>
+        <h1 class="auth-headline">Your private ledger, completely isolated.</h1>
+        <p class="auth-lead">
+          Each account maintains its own categories, payment methods, independent trackers, budgets, and encrypted backups.
+        </p>
+      </div>
+      <div style="font-size:12px;color:#6b7280;position:relative;z-index:2;">
+        Default currency: INR (₹) • Timezone: Asia/Kolkata
+      </div>
+    </section>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="badge badge-{{ 'expense' if category=='danger' else 'income' }}" style="width:100%;padding:10px 12px;border-radius:10px;margin-bottom:14px;">
-            {{ message }}
+    <section class="auth-panel">
+      <div class="auth-form-box">
+        <div style="margin-bottom:22px;">
+          <h2>Create workspace</h2>
+          <p class="text-muted" style="margin:0;font-size:13.5px;">Set up a new personal finance account.</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="badge badge-{{ 'expense' if category=='danger' else 'income' }}" style="width:100%;padding:9px 12px;border-radius:8px;margin-bottom:14px;">
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="post" action="{{ url_for('auth.register') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Full Name *</label>
+            <input name="full_name" type="text" class="form-control" required placeholder="e.g. Sakthivel">
           </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Username *</label>
+            <input name="username" type="text" class="form-control" required placeholder="Alphanumeric (min 3 chars)">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Email (optional)</label>
+            <input name="email" type="email" class="form-control" placeholder="you@example.com">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Password * (min 8 chars, letters + numbers/symbols)</label>
+            <input name="password" type="password" class="form-control" required>
+          </div>
+          <div class="form-group" style="margin-bottom:18px;">
+            <label class="form-label">Confirm Password *</label>
+            <input name="confirm_password" type="password" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:10px 14px;">Create workspace</button>
+        </form>
 
-    <form method="post" action="{{ url_for('auth.register') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label">Full Name *</label>
-        <input name="full_name" type="text" class="form-control" required placeholder="e.g. Sakthi">
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:13px;" class="text-muted">
+          Already have an account? <a href="{{ url_for('auth.login') }}" style="color:var(--text-primary);font-weight:600;">Sign in</a>
+        </div>
       </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label">Username *</label>
-        <input name="username" type="text" class="form-control" required placeholder="Alphanumeric (min 3 chars)">
-      </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label">Email (optional)</label>
-        <input name="email" type="email" class="form-control" placeholder="you@example.com">
-      </div>
-      <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label">Password * (min 8 chars, letters + numbers/symbols)</label>
-        <input name="password" type="password" class="form-control" required>
-      </div>
-      <div class="form-group" style="margin-bottom:18px;">
-        <label class="form-label">Confirm Password *</label>
-        <input name="confirm_password" type="password" class="form-control" required>
-      </div>
-      <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">Create Workspace</button>
-    </form>
-
-    <div style="text-align:center;margin-top:16px;font-size:13px;" class="text-muted">
-      Already have an account? <a href="{{ url_for('auth.login') }}" class="text-accent" style="font-weight:600;">Sign In</a>
-    </div>
+    </section>
   </div>
 </body>
 </html>

@@ -207,8 +207,8 @@
         const chip = document.createElement("span");
         chip.className = "receipt-chip";
         const sizeKB = Math.max(1, Math.round(f.size / 1024));
-        const icon = f.type === "application/pdf" ? "📄 PDF" : "🖼️ Image";
-        chip.textContent = `${icon}: ${f.name} (${sizeKB} KB)`;
+        const icon = f.type === "application/pdf" ? "PDF" : "IMG";
+        chip.textContent = `${icon} · ${f.name} (${sizeKB} KB)`;
         preview.appendChild(chip);
       });
     }

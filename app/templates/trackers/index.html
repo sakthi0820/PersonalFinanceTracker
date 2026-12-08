@@ -36,7 +36,7 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <span class="badge badge-accent">{{ trk.tracker_type|title }}</span>
             {% if trk.destination %}
-              <span class="badge badge-neutral">📍 {{ trk.destination }}</span>
+              <span class="badge badge-neutral">{{ trk.destination }}</span>
             {% endif %}
             {% if trk.is_demo %}
               <span class="badge badge-warning">Demo</span>
