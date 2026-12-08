@@ -1,5 +1,7 @@
 """Local development entrypoint for Personal Finance Manager."""
 
+import os
+
 from app import create_app
 from app.services.seed_service import bootstrap_default_user
 
@@ -11,4 +13,6 @@ if __name__ == "__main__":
 
         db.create_all()
         bootstrap_default_user(app)
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    host = os.getenv("APP_HOST", "127.0.0.1")
+    port = int(os.getenv("PORT", "5000"))
+    app.run(host=host, port=port, debug=True)

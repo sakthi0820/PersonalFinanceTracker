@@ -1,0 +1,15 @@
+{
+  "appId": "com.sakthi.personalfinance",
+  "appName": "Finance Manager",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "*.onrender.com",
+      "*"
+    ]
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

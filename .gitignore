@@ -30,6 +30,13 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Mobile build artifacts & dependencies
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+
 # Local unrelated/scratch workspace files
 System_restart.md
 Modelfile

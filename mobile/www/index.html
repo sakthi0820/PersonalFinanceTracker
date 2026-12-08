@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Personal Finance Manager</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #090d16;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background: #131c2e;
+      border: 1px solid rgba(148,163,184,0.18);
+      border-radius: 20px;
+      padding: 26px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #6366f1, #06b6d4);
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { font-size: 13.5px; color: #94a3b8; margin: 0 0 18px; line-height: 1.5; }
+    label { display: block; font-size: 12.5px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148,163,184,0.28);
+      background: #0d1422;
+      color: #f1f5f9;
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #6366f1;
+      color: #fff;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hint { margin-top: 14px; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">₹</div>
+    <h1>Personal Finance Manager</h1>
+    <p>Enter your deployed Render server URL (or local Wi-Fi URL) to connect your mobile app to your synced financial database.</p>
+    <form id="connect-form">
+      <label for="server-url">Server URL</label>
+      <input id="server-url" type="url" placeholder="https://personal-finance-manager.onrender.com" required>
+      <button type="submit">Connect &amp; Open App</button>
+    </form>
+    <div class="hint" id="status-msg"></div>
+  </div>
+  <script>
+    const KEY = "pfm_server_url";
+    const input = document.getElementById("server-url");
+    const statusMsg = document.getElementById("status-msg");
+    const saved = localStorage.getItem(KEY) || "https://personal-finance-manager.onrender.com";
+    input.value = saved;
+
+    // Auto-connect if a custom URL was previously saved and ?setup=1 is not set
+    const params = new URLSearchParams(window.location.search);
+    if (localStorage.getItem(KEY) && !params.get("setup")) {
+      statusMsg.textContent = "Connecting to " + localStorage.getItem(KEY) + " ...";
+      window.location.replace(localStorage.getItem(KEY));
+    }
+
+    document.getElementById("connect-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      let url = input.value.trim().replace(/\/+$/, "");
+      if (!/^https?:\/\//i.test(url)) {
+        url = "https://" + url;
+      }
+      localStorage.setItem(KEY, url);
+      statusMsg.textContent = "Connecting to " + url + " ...";
+      window.location.href = url;
+    });
+  </script>
+</body>
+</html>

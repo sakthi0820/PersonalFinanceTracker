@@ -1,0 +1,14 @@
+{
+  "name": "personal-finance-manager-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android mobile wrapper for Personal Finance Manager",
+  "scripts": {
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^9.1.1"
+  }
+}

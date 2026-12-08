@@ -94,3 +94,17 @@ Covers authentication, exact paise math & Indian formatting, transaction CRUD, P
 3. **Rollback Procedure:**
    - In Render Dashboard -> **Deploys**, select the previous healthy deploy and click **Rollback to this deploy**.
    - If a schema migration needs reverting: `flask --app wsgi.py db downgrade`.
+
+---
+
+## Android Mobile Application (`.apk`)
+
+The `mobile/` folder contains a Capacitor Android application synced with your Flask/Render backend so your laptop and Android phone share the same PostgreSQL database:
+- Supports PDF & image receipt uploads, native Android Downloads (PDF / Excel / CSV / ZIP backups), and custom `₹` app icon.
+- On first launch, enter your live Render HTTPS URL (or local Wi-Fi URL if running `APP_HOST=0.0.0.0 python run.py`).
+
+### Download the `.apk` Automatically via GitHub Actions
+Once you push this repository to GitHub:
+1. Open your GitHub repository -> **Actions** tab -> **Build Android APK & Run Tests**.
+2. Wait for the workflow to finish (or click **Run workflow** manually).
+3. Download **`FinanceManager-android-apk`** from **Artifacts**, unzip it, and install `FinanceManager-android.apk` on your Android phone.
