@@ -230,6 +230,8 @@
       btn.onclick = () => { state.period = btn.dataset.period; render(); };
     });
     document.getElementById("home-to-ledger").onclick = () => { state.tab = "ledger"; render(); };
+    const htBtn = document.getElementById("home-to-trackers");
+    if (htBtn) htBtn.onclick = () => { state.tab = "trackers"; render(); };
     bindTxRowClicks(root);
     renderHomeCharts(inc, exp, topCats);
   }
@@ -237,10 +239,12 @@
   function renderHomeCharts(inc, exp, topCats) {
     if (typeof Chart === "undefined") return;
     if (cashflowChart) cashflowChart.destroy();
+    if (trendChart) trendChart.destroy();
     if (catChart) catChart.destroy();
 
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     const textColor = isDark ? "#9ca3af" : "#4b5563";
+    const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(17,24,39,0.06)";
 
     const cfCtx = document.getElementById("m-cashflow-chart");
     if (cfCtx) {
@@ -267,6 +271,45 @@
     }
 
     const cCtx = document.getElementById("m-cat-chart");
+    const trCtx = document.getElementById("m-trend-chart");
+    if (trCtx) {
+      const today = DB.todayIST();
+      const [cy, cm] = today.split("-").map(Number);
+      const months = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(cy, cm - 1 - i, 1);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        const label = d.toLocaleString("en-US", { month: "short" });
+        const sumExp = state.transactions
+          .filter((t) => t.txType === "expense" && t.txDate.startsWith(ym))
+          .reduce((a, b) => a + b.amountPaise, 0);
+        months.push({ label, val: sumExp / 100 });
+      }
+      trendChart = new Chart(trCtx, {
+        type: "line",
+        data: {
+          labels: months.map((m) => m.label),
+          datasets: [{
+            label: "Expenses",
+            data: months.map((m) => m.val),
+            borderColor: "#10b981",
+            backgroundColor: "rgba(16, 185, 129, 0.14)",
+            borderWidth: 2,
+            fill: true,
+            tension: 0.32,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: textColor, callback: (v) => "₹" + Number(v).toLocaleString("en-IN") }, grid: { color: gridColor } },
+          },
+        },
+      });
+    }
     if (cCtx && topCats.length) {
       catChart = new Chart(cCtx, {
         type: "doughnut",
