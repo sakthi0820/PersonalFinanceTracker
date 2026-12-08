@@ -10,7 +10,7 @@
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261209a') }}">
   <script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
   {% block head %}{% endblock %}
 </head>
@@ -292,8 +292,8 @@
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js', v='20261209a') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js', v='20261209a') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

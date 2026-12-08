@@ -1,18 +1,8 @@
-/* Lightweight Service Worker for PWA installability (caches static assets only, never private financial HTML/API data) */
+/* Service Worker v2 — Network-First for static assets so CSS/JS updates apply immediately */
 
-const CACHE_NAME = "pfm-static-v1";
-const STATIC_ASSETS = [
-  "/static/css/app.css",
-  "/static/js/app.js",
-  "/static/js/charts.js",
-  "/static/icons/icon-192.png",
-  "/static/icons/icon-512.png"
-];
+const CACHE_NAME = "pfm-static-v2";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
-  );
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
@@ -31,6 +21,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
