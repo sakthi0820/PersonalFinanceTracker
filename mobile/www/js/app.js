@@ -21,12 +21,13 @@
   };
 
   let cashflowChart = null;
+  let trendChart = null;
   let catChart = null;
 
   async function boot() {
     await DB.open();
     const themeMeta = await DB.getOne("meta", "theme");
-    document.documentElement.setAttribute("data-theme", themeMeta?.value || "light");
+    document.documentElement.setAttribute("data-theme", themeMeta?.value || "dark");
 
     const pinMeta = await DB.getOne("meta", "app_pin");
     if (pinMeta?.value) {
@@ -160,10 +161,40 @@
 
       <div class="card">
         <div class="card-head">
-          <h3>Income vs Expenses</h3>
+          <h3>Cashflow Overview</h3>
           <span class="badge badge-neutral">${filtered.length} txns</span>
         </div>
         <div style="height:185px;position:relative;"><canvas id="m-cashflow-chart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Expense Trajectory (6 Months)</h3>
+          <span class="text-muted" style="font-size:11.5px;">INR</span>
+        </div>
+        <div style="height:170px;position:relative;"><canvas id="m-trend-chart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Active Trackers &amp; Trips</h3>
+          <button class="btn btn-secondary btn-sm" id="home-to-trackers">Manage</button>
+        </div>
+        ${state.trackers.slice(0, 3).map((trk) => {
+          const txs = state.transactions.filter((t) => t.trackerId === trk.id);
+          const spent = txs.filter((t) => t.txType === "expense").reduce((a, b) => a + b.amountPaise, 0);
+          const bud = trk.plannedBudgetPaise || 0;
+          const pct = bud > 0 ? Math.round((spent / bud) * 1000) / 10 : 0;
+          return `
+            <div style="padding:9px 0;border-bottom:1px solid var(--border);">
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;">
+                <strong>${escapeHtml(trk.name)}</strong>
+                <strong class="num">${DB.formatINR(spent)}</strong>
+              </div>
+              ${bud > 0 ? `<div class="progress-track"><div class="progress-fill ${pct > 100 ? "over" : pct >= 75 ? "warn" : ""}" style="width:${Math.min(pct, 100)}%"></div></div>` : ""}
+            </div>
+          `;
+        }).join("") || `<p class="text-muted" style="margin:4px 0;font-size:12.5px;">No trackers yet.</p>`}
       </div>
 
       <div class="card">

@@ -101,7 +101,7 @@ window.PFMMobileDB = (function () {
       }
     }
     const theme = await getOne("meta", "theme");
-    if (!theme) await put("meta", { key: "theme", value: "light" });
+    if (!theme) await put("meta", { key: "theme", value: "dark" });
   }
 
   // Exact Integer-Paise Helpers
