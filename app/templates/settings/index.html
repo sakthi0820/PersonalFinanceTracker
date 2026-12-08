@@ -8,7 +8,6 @@
   <a href="{{ url_for('settings.index', tab='categories') }}" class="filter-pill {% if active_tab == 'categories' %}active{% endif %}">Categories</a>
   <a href="{{ url_for('settings.index', tab='security') }}" class="filter-pill {% if active_tab == 'security' %}active{% endif %}">Account Security</a>
   <a href="{{ url_for('settings.index', tab='backup') }}" class="filter-pill {% if active_tab == 'backup' %}active{% endif %}">Backup &amp; Restore</a>
-  <a href="{{ url_for('settings.index', tab='demo') }}" class="filter-pill {% if active_tab == 'demo' %}active{% endif %}">Demo Data</a>
 </div>
 
 <div class="grid grid-2">
@@ -138,10 +137,10 @@
     </div>
   </div>
 
-  <!-- Backup & Restore + Demo Data Controls -->
+  <!-- Backup & Restore -->
   <div class="card">
     <div class="card-header">
-      <h3 class="card-title">Backup, Restore &amp; Demo Data</h3>
+      <h3 class="card-title">Backup &amp; Restore</h3>
     </div>
 
     <div style="padding:12px;border-radius:10px;background:var(--bg-surface-2);margin-bottom:14px;">
@@ -150,7 +149,7 @@
       <a href="{{ url_for('settings.download_backup') }}" class="btn btn-primary btn-sm">Download Full Backup (.zip)</a>
     </div>
 
-    <form method="post" action="{{ url_for('settings.restore_backup') }}" enctype="multipart/form-data" style="padding:12px;border-radius:10px;background:var(--bg-surface-2);margin-bottom:14px;">
+    <form method="post" action="{{ url_for('settings.restore_backup') }}" enctype="multipart/form-data" style="padding:12px;border-radius:10px;background:var(--bg-surface-2);">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div style="font-weight:700;margin-bottom:6px;">Restore from Backup (.zip / .json)</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -158,24 +157,6 @@
         <button type="submit" class="btn btn-secondary btn-sm">Restore Backup</button>
       </div>
     </form>
-
-    <div style="padding:12px;border-radius:10px;background:var(--bg-surface-2);">
-      <div style="font-weight:700;margin-bottom:4px;">Demo Data Separation</div>
-      <p class="text-muted" style="font-size:12.5px;margin:0 0 10px;">
-        Real transactions: <strong>{{ real_tx_count }}</strong> &nbsp;|&nbsp;
-        Demo transactions: <strong>{{ demo_tx_count }}</strong> ({{ demo_tracker_count }} demo trackers)
-      </p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <form method="post" action="{{ url_for('settings.load_demo') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-secondary btn-sm">Load Sample Demo Data</button>
-        </form>
-        <form method="post" action="{{ url_for('settings.remove_demo') }}" data-confirm="Remove only demo records? Your real financial transactions will remain untouched.">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-danger btn-sm">Clear Demo Data Only</button>
-        </form>
-      </div>
-    </div>
   </div>
 </div>
 {% endblock %}

@@ -214,7 +214,7 @@
               `).join("")}
             </div>
           </div>
-        ` : `<p class="text-muted" style="margin:6px 0;font-size:13px;">No expenses recorded for ${label}. Tap + below to add one or load Demo Data in More.</p>`}
+        ` : `<p class="text-muted" style="margin:6px 0;font-size:13px;">No expenses recorded for ${label}. Tap + below to add one.</p>`}
       </div>
 
       <div class="card">
@@ -527,14 +527,6 @@
         </div>
         <input type="file" id="restore-json-input" accept=".json" hidden>
       </div>
-
-      <div class="card">
-        <div class="card-head"><h3>Sample Demo Records</h3></div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-secondary btn-sm" id="mob-seed-demo" style="flex:1;">Load Demo Data</button>
-          <button class="btn btn-danger btn-sm" id="mob-clear-demo" style="flex:1;">Clear Demo Only</button>
-        </div>
-      </div>
     `;
 
     root.querySelectorAll("[data-del-budget]").forEach((btn) => {
@@ -554,18 +546,6 @@
       if (pin === null) return;
       await DB.put("meta", { key: "app_pin", value: pin.trim() });
       showToast(pin.trim() ? "App PIN enabled locally." : "App PIN disabled.");
-    };
-    document.getElementById("mob-seed-demo").onclick = async () => {
-      const res = await DB.seedDemoData();
-      await refreshState();
-      showToast(res.alreadyPresent ? "Demo data already loaded." : `Loaded ${res.added} demo records.`);
-      render();
-    };
-    document.getElementById("mob-clear-demo").onclick = async () => {
-      const n = await DB.clearDemoData();
-      await refreshState();
-      showToast(`Cleared ${n} demo record(s). Real data kept.`);
-      render();
     };
   }
 

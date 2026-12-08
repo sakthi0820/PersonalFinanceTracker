@@ -275,10 +275,9 @@
   {% else %}
     <div class="empty-state">
       <h4>No transactions recorded yet</h4>
-      <p>Log your income or expenses, or load demo data in Settings to explore.</p>
+      <p>Record your first income or expense to populate your financial dashboard.</p>
       <div style="display:flex;gap:10px;justify-content:center;margin-top:10px;">
         <button type="button" class="btn btn-primary btn-sm" data-open-modal="quick-add-modal">+ Add Transaction</button>
-        <a href="{{ url_for('settings.index', tab='demo') }}" class="btn btn-secondary btn-sm">Demo Options</a>
       </div>
     </div>
   {% endif %}
